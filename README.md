@@ -1,6 +1,6 @@
 # FleetGuard AI
 
-FleetGuard AI is a full-stack fleet operations and proactive driver-safety platform combining a React dashboard, a Node.js/Express API, real-time 10 Hz vehicle telemetry, a MediaPipe 478-point Edge ADAS webcam worker, and a FastAPI ML predictive risk microservice. The repository also includes an ML evaluation/calibration workspace (`ml/`) for real-world dataset benchmarking.
+FleetGuard AI is an end-to-end fleet operations and proactive driver-safety platform combining a React dashboard, a Node.js/Express API, real-time 10 Hz vehicle telemetry, a MediaPipe 478-point Edge ADAS webcam worker, and a FastAPI ML predictive risk microservice. The repository also includes an ML evaluation/calibration workspace (`ml/`) for real-world dataset benchmarking.
 
 > **Project status:** The complete 4-service stack runs locally out of the box: Express API (`5000`), React dashboard (`5173`), live webcam MediaPipe ADAS worker (`5050`), and FastAPI ML risk service (`5001`). Real-world benchmark calibration (`YawDD`, `UTA-RLDD`, `DMD`) and PostgreSQL/Docker production packaging remain part of the next milestone (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
 
