@@ -1,0 +1,32 @@
+{
+  "_provenance": {
+    "dataset":    "HAND_SET",
+    "folds":      "N/A",
+    "date":       "2026-11-05",
+    "metrics":    "expert prior; no real-label validation yet",
+    "note":       "Hand-set research priors only. Calibration output is written only with --write-policy and is not applied to runtime engine constants."
+  },
+  "mfi_weights": {
+    "perclos_w":  0.45,
+    "var_mar_w":  0.25,
+    "pitch_w":    0.15,
+    "yawn_w":     0.15
+  },
+  "ch_i_weights": {
+    "ear_closed_w":   0.60,
+    "perclos_flag_w": 0.25,
+    "mfi_w":          0.15
+  },
+  "thresholds": {
+    "perclos_cutoff":            0.15,
+    "mar_threshold":             0.62,
+    "var_mar_threshold":         0.003,
+    "forecast_confidence_gate":  0.65,
+    "ear_threshold":             0.22
+  },
+  "engine_invariants": {
+    "ch_i_reactive_threshold":   0.30,
+    "note": "MUST NOT be changed by calibration — Reactive Path A constraint"
+  }
+}
+

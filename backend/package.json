@@ -1,0 +1,45 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "FleetGuard Backend",
+  "main": "src/server.ts",
+  "scripts": {
+    "dev": "nodemon src/server.ts",
+    "build": "tsc",
+    "start": "node dist/src/server.js",
+    "seed": "ts-node prisma/seed.ts",
+    "test:stage1": "ts-node src/test/macro-fatigue.service.test.ts",
+    "test:stage2": "ts-node src/test/forecast.engine.test.ts",
+    "test:scenario_a": "ts-node src/test/run_scenario_a_three_times.ts",
+    "test:scenario_d": "ts-node src/test/run_scenario_d_macro_fatigue.ts",
+    "test:scenario_e": "ts-node src/test/run_scenario_e_false_positive_guard.ts",
+    "test:scenario_f": "ts-node src/test/run_scenario_f_talking_singing.ts",
+    "test:mar_sensitivity": "ts-node src/test/mar_sensitivity_analysis.ts",
+    "benchmark:latency": "ts-node src/test/benchmark_safety_cycle_latency.ts",
+    "test:all": "ts-node src/test/run_all_suites_ordered.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.0.0",
+    "axios": "^1.19.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "socket.io": "^4.8.3",
+    "unzipper": "^0.12.5",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.5",
+    "@types/node": "^20.11.0",
+    "@types/socket.io": "^3.0.1",
+    "nodemon": "^3.0.3",
+    "prisma": "^5.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.3"
+  }
+}

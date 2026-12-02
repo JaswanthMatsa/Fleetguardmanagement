@@ -1,0 +1,269 @@
+// FleetGuard AI Prisma Schema
+// Unified enterprise telematics, cognitive load safety states & risk intelligence
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("FLEET_MANAGER") // ADMIN, FLEET_MANAGER, MAINTENANCE_MANAGER, DRIVER
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  driver Driver?
+}
+
+model Driver {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  licenseNumber String?
+  safetyRating  Float    @default(95.0)
+  status        String   @default("AVAILABLE") // AVAILABLE, ON_TRIP, RESTING, OFF_DUTY
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  vehicles           Vehicle[]
+  trips              Trip[]
+  driverSafetyEvents DriverSafetyEvent[]
+  riskPredictions    RiskPrediction[]
+  safetyStates       SafetyState[]
+  interventionEvents InterventionEvent[]
+  recoveryEvents     RecoveryEvent[]
+  forecastLogs       ForecastLog[]
+}
+
+model Vehicle {
+  id           String   @id @default(uuid())
+  plateNumber  String   @unique
+  model        String
+  manufacturer String   @default("Volvo Trucks")
+  status       String   @default("ACTIVE") // ACTIVE, INACTIVE, MAINTENANCE, STOPPED
+  healthScore  Float    @default(98.0)
+  fuelLevel    Float    @default(85.0)
+  driverId     String?
+  driver       Driver?  @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  telemetry          VehicleTelemetry[]
+  driverSafetyEvents DriverSafetyEvent[]
+  trips              Trip[]
+  riskPredictions    RiskPrediction[]
+  safetyStates       SafetyState[]
+  interventionEvents InterventionEvent[]
+  recoveryEvents     RecoveryEvent[]
+  forecastLogs       ForecastLog[]
+}
+
+model Trip {
+  id                   String    @id @default(uuid())
+  vehicleId            String
+  driverId             String
+  origin               String
+  destination          String
+  originLatitude       Float     @default(12.9716)
+  originLongitude      Float     @default(77.5946)
+  destinationLatitude  Float     @default(19.0760)
+  destinationLongitude Float     @default(72.8777)
+  routeGeometry        String // GeoJSON string or encoded polyline
+  status               String    @default("IN_PROGRESS") // PLANNED, IN_PROGRESS, COMPLETED, PAUSED
+  distance             Float     @default(980.0) // km
+  estimatedDuration    Float     @default(18.5) // hours
+  startedAt            DateTime? @default(now())
+  completedAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  vehicle            Vehicle             @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  driver             Driver              @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  telemetry          VehicleTelemetry[]
+  driverSafetyEvents DriverSafetyEvent[]
+  riskPredictions    RiskPrediction[]
+  safetyStates       SafetyState[]
+  interventionEvents InterventionEvent[]
+  recoveryEvents     RecoveryEvent[]
+  forecastLogs       ForecastLog[]
+}
+
+model VehicleTelemetry {
+  id             String   @id @default(uuid())
+  vehicleId      String
+  tripId         String?
+  latitude       Float
+  longitude      Float
+  speed          Float
+  rpm            Int
+  engineTemp     Float
+  batteryVoltage Float    @default(24.2)
+  fuelLevel      Float    @default(85.0)
+  heading        Float    @default(0.0)
+  steerRate      Float    @default(0.0) // degrees/sec
+  latAccel       Float    @default(0.0) // lateral g-force
+  timestamp      DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  trip    Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId, timestamp])
+  @@index([tripId, timestamp])
+}
+
+model DriverSafetyEvent {
+  id              String    @id @default(uuid())
+  vehicleId       String?
+  driverId        String?
+  tripId          String?
+  eventType       String // DRIVER_DROWSINESS, CRITICAL_FATIGUE, DISTRACTION, HARSH_BRAKING
+  severity        String // INFO, WARNING, CRITICAL
+  earValue        Float?
+  stage           Int       @default(0) // 0: Attentive, 1: Advisory, 2: Warning, 3: Critical
+  latitude        Float?
+  longitude       Float?
+  closureDuration Float?
+  status          String    @default("OPEN") // OPEN, ACKNOWLEDGED, RESOLVED
+  notes           String?
+  resolvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  driver  Driver?  @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  trip    Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId, createdAt])
+  @@index([driverId, createdAt])
+}
+
+model RiskPrediction {
+  id                String   @id @default(uuid())
+  vehicleId         String?
+  driverId          String?
+  tripId            String?
+  riskScore         Float    @default(0.0) // 0.0 - 1.0
+  riskLevel         String   @default("LOW") // LOW, MODERATE, HIGH, CRITICAL
+  fatigueFactor     Float    @default(0.0)
+  speedFactor       Float    @default(0.0)
+  maneuverFactor    Float    @default(0.0)
+  recommendedAction String?
+  createdAt         DateTime @default(now())
+
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  driver  Driver?  @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  trip    Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId, createdAt])
+}
+
+model SafetyState {
+  id                     String   @id @default(uuid())
+  vehicleId              String?
+  driverId               String?
+  tripId                 String?
+  cognitiveHeadroomIndex Float    @default(1.0) // CH_I score [0.0 - 1.0]
+  rawStage               Int      @default(0)
+  modulatedStage         Int      @default(0)
+  isSuppressed           Boolean  @default(false)
+  suppressionReason      String?
+  lastUpdated            DateTime @default(now())
+
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  driver  Driver?  @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  trip    Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+}
+
+model InterventionEvent {
+  id                     String   @id @default(uuid())
+  vehicleId              String?
+  driverId               String?
+  tripId                 String?
+  interventionLevel      String // LEVEL_1_VISUAL, LEVEL_2_HAPTIC, LEVEL_3_ACOUSTIC_EMERGENCY
+  isModulated            Boolean  @default(false)
+  headroomIndexAtTrigger Float    @default(1.0)
+  actionTaken            String
+  dispatchedAt           DateTime @default(now())
+
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  driver  Driver?  @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  trip    Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId, dispatchedAt])
+}
+
+model RecoveryEvent {
+  id                  String   @id @default(uuid())
+  vehicleId           String?
+  driverId            String?
+  tripId              String?
+  startStage          Int
+  targetStage         Int      @default(0)
+  recoveryWindowSec   Float    @default(3.0) // T_rec in seconds
+  observedAttentiveSec Float   @default(0.0)
+  isRecovered         Boolean  @default(false)
+  completedAt         DateTime?
+  createdAt           DateTime @default(now())
+
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  driver  Driver?  @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  trip    Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId, createdAt])
+}
+
+model ScenarioSimulation {
+  id             String   @id @default(uuid())
+  name           String
+  speed          Float
+  ear            Float
+  mar            Float
+  steerRate      Float
+  latAccel       Float
+  sessionHours   Float
+  predictedRisk  Float
+  predictedLevel String
+  createdAt      DateTime @default(now())
+}
+
+model ForecastLog {
+  id                         String   @id @default(uuid())
+  tripId                     String?
+  vehicleId                  String?
+  driverId                   String?
+  timestamp                  DateTime @default(now())
+  chI                        Float
+  criticalThreshold          Float    @default(0.30)
+  slope                      Float?
+  predictedSecondsToCritical Float?
+  forecastConfidence         Float    @default(0.0)
+  forecastActive             Boolean  @default(false)
+  selectedTier               String?  // NONE, TIER_1_VISUAL, TIER_2_HAPTIC, TIER_3_ACOUSTIC_EMERGENCY
+  interventionAction         String?
+  workloadState              String?  // NOMINAL, HIGH_WORKLOAD_MANEUVER
+  interventionDelayed        Boolean  @default(false)
+  delayReason                String?
+  delayDurationMs            Int?
+  driverResponse             String?  // MONITORING, ATTENTIVE, RECOVERED, ESCALATED
+  createdAt                  DateTime @default(now())
+
+  // Stage 1 Macro Fatigue Monitoring
+  macroMfi                   Float?
+  macroState                 String?  // e.g. "ADVISORY_ACTIVE", "INACTIVE", "MONITORING"
+  forecastTargetThreshold    Float?
+  macroAdvisoryEmitted       Boolean?
+
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  driver  Driver?  @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  trip    Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId, timestamp])
+  @@index([tripId, timestamp])
+}
+
