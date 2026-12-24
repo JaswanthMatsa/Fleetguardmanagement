@@ -30,7 +30,7 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 
     await shot(admin, title.toLowerCase());
   }
 
-  await visit(admin, '/tracking');
+  await visit(admin, '/tracking?v=KA-01-EQ-9821');
   await admin.click('button:has-text("New trip")');
   await admin.click('dialog button[type=submit]');
   await admin.waitForSelector('dialog', { state: 'detached', timeout: 30000 });

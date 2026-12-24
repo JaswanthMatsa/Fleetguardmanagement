@@ -18,7 +18,8 @@
     "benchmark:latency": "ts-node src/test/benchmark_safety_cycle_latency.ts",
     "test:all": "ts-node src/test/run_all_suites_ordered.ts",
     "test:access": "ts-node src/test/access.test.ts",
-    "test:geofence": "ts-node src/test/geofence.test.ts"
+    "test:geofence": "ts-node src/test/geofence.test.ts",
+    "demo:fleet": "ts-node prisma/demo-fleet.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",

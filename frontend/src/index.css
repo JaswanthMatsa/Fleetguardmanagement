@@ -22,6 +22,7 @@
 }
 
 /* Anything on the road itself: sidebar, sign-in, spotlight and the driver's screen. */
+@layer components {
 .dusk {
   color-scheme: dark;
   --color-base: #0b1f2e;
@@ -38,6 +39,7 @@
   --color-warn: #ffb938;
   --color-bad: #ff6b5e;
   color: var(--color-ink);
+}
 }
 
 @layer base {

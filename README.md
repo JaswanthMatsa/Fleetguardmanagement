@@ -213,6 +213,14 @@ Or set `MQTT_URL` and publish the same JSON to `fleet/<plate>/telemetry`. A vehi
 
 Stage 3 events, or headroom at or below 0.30, go to a webhook, Twilio SMS or SendGrid email, at most once per vehicle every 5 minutes. See `.env.example`.
 
+## One-minute demo
+
+On **Live**, pick a driving vehicle and click **Demo**. Only the driver's face is scripted: the forecast, warning, alarm and recovery come from the real safety engine, and no SMS or email is sent. Open the driver's screen on a phone to show both sides.
+
+Alerts are spoken in English, Hindi, Marathi, Punjabi, Telugu, Tamil or Kannada, using the device's own voices. Without a voice for a language, the words still show and the alert beeps.
+
+`npm run demo:fleet` in `backend/` gives every vehicle a driver and a trip. `npm run test:demo` in `e2e-tests/` checks the demo.
+
 ## Zones and reports
 
 On the Live page, the hexagon button lists zones and lets staff draw one on the map. A vehicle entering a zone raises an incident. A vehicle sending real GPS also raises one when it is more than 1 km off its trip's route.

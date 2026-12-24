@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Hexagon, MapPin, Pause, Play, Plus, Square, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
+import { Clapperboard, Hexagon, MapPin, Pause, Play, Plus, Square, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import api, { errorText } from '../services/api';
 import { useVehicleLive } from '../lib/live';
+import { unlock } from '../lib/chime';
 import { label, place, short, TONES } from '../lib/format';
 import { AdasCameraFeed } from '../components/AdasCameraFeed';
 import { MapTracker, type LatLng, type Zone } from '../components/MapTracker';
 import { RouteLine } from '../components/Trace';
 import { HeadroomCard, ResponseCard, RiskCard } from '../components/Safety';
+import { DemoStory } from '../components/DemoStory';
 import { TripModal } from '../components/TripModal';
 import { useVehicles, VehicleSelect } from '../components/VehicleSelect';
 import { Badge, Button, Card, Field, Modal, Page, Segmented, useToast } from '../components/ui';
@@ -22,6 +24,7 @@ const LiveTracking = () => {
   const [route, setRoute] = useState<[number, number][]>();
   const [planning, setPlanning] = useState(false);
   const [demo, setDemo] = useState('NORMAL');
+  const [story, setStory] = useState(0);
   const [scale, setScale] = useState(1);
   const [gps, setGps] = useState(false);
   const watch = useRef<number | null>(null);
@@ -102,11 +105,13 @@ const LiveTracking = () => {
           {driving && <Button icon={<Pause />} aria-label="Pause" title="Pause" onClick={() => post('/simulation/pause', {})} />}
           {status === 'PAUSED' && <Button icon={<Play />} aria-label="Resume" title="Resume" onClick={() => post('/simulation/resume', {})} />}
           {(driving || status === 'PAUSED') && <Button kind="danger" icon={<Square />} onClick={() => post('/simulation/stop', {}, 'Trip ended')}>End trip</Button>}
+          <Button icon={<Clapperboard />} disabled={!driving} onClick={async () => { unlock(); if (await post('/simulation/trigger-scenario', { scenario: 'STORY' })) { setDemo(''); setStory(Date.now()); } }}>Demo</Button>
           <Button icon={<Hexagon />} aria-label="Zones" title="Zones" onClick={() => setListing(true)} />
           <Button kind="primary" icon={<Plus />} disabled={!plate} onClick={() => setPlanning(true)}>New trip</Button>
         </>
       }
     >
+      {story > 0 && <DemoStory key={`${plate}-${story}`} data={safety?.cognitiveHeadroom} onClose={() => setStory(0)} />}
       {fresh && (
         <div role="alert" className={`flex items-center gap-3 display rounded-2xl px-5 py-4 text-2xl font-semibold leading-none ${alert.stage >= 3 ? 'bg-bad text-on-accent' : 'bg-marigold text-ink'}`}>
           <TriangleAlert className="size-5" /> {label(alert.eventType)} · {short(t?.driverName) || plate}
@@ -146,7 +151,7 @@ const LiveTracking = () => {
         <RiskCard score={safety?.mlRisk.riskScorePct} level={safety?.mlRisk.riskLevel} factors={safety?.mlRisk.featureContributions} />
         <ResponseCard key={plate} data={safety} />
         <Card title="Demo" className="space-y-3">
-          <Segmented label="Scenario" value={demo} options={DEMOS} onChange={async (scenario) => { if (await post('/simulation/trigger-scenario', { scenario })) setDemo(scenario); }} />
+          <Segmented label="Scenario" value={demo} options={DEMOS} onChange={async (scenario) => { if (await post('/simulation/trigger-scenario', { scenario })) { setDemo(scenario); setStory(0); } }} />
           <div className="flex flex-wrap gap-3">
             <Segmented label="Playback speed" value={scale} options={[1, 10, 50].map((v) => ({ value: v, label: `${v}×` }))} onChange={async (v) => { if (await post('/simulation/time-scale', { timeScale: v })) setScale(v); }} />
             <Button aria-pressed={gps} className={gps ? '!text-accent' : ''} icon={<MapPin />} onClick={toggleGps}>{gps ? 'Stop my GPS' : 'Use my GPS'}</Button>

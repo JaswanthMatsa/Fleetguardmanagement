@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { emitTelemetryUpdate, emitSafetyAlert, LiveTelemetryPayload } from '../socket/telemetry.socket';
 import { OSRMService, PRESET_CORRIDORS, getHaversineDistanceMeters } from './osrm.service';
 import { InterventionEngine } from './intervention.engine';
+import { ForecastEngine } from './forecast.engine';
 import { MacroFatigueService } from './macro-fatigue.service';
 import { ENV } from '../config/env';
 import { GeofenceService } from './geofence.service';
@@ -33,7 +34,10 @@ export interface SimulatedVehicleState {
   latAccel: number; // g
   simulatedEar: number;
   simulatedMar: number;
-  scenarioMode?: 'NORMAL' | 'SCENARIO_A' | 'SCENARIO_B' | 'SCENARIO_C';
+  scenarioMode?: 'NORMAL' | 'SCENARIO_A' | 'SCENARIO_B' | 'SCENARIO_C' | 'STORY';
+  /** Offsets this vehicle's small variations so no two move in step. */
+  phase?: number;
+  simulatedStage?: number;
   scenarioStartTick?: number;
   /** While in the future, a real device owns this vehicle and the simulation leaves it alone. */
   liveUntilMs?: number;
@@ -122,6 +126,7 @@ export class TelemetrySimulator {
       });
 
       const allVehicles = await prisma.vehicle.findMany({
+        orderBy: { createdAt: 'asc' },
         include: {
           driver: {
             include: {
@@ -140,7 +145,8 @@ export class TelemetrySimulator {
         defaultCorridor.destLng
       );
 
-      for (const v of allVehicles) {
+      for (const [i, v] of allVehicles.entries()) {
+        const cruise = [80, 66, 73, 61][i % 4];
         const trip = activeTrips.find((t) => t.vehicleId === v.id);
         let coords: [number, number][] = [];
         let originName = defaultCorridor.originName;
@@ -169,7 +175,7 @@ export class TelemetrySimulator {
         }
 
         const validCoords = coords && coords.length > 1 ? coords : defaultRoute.coordinates;
-        const initSegment = trip ? Math.min(validCoords.length - 2, Math.floor(validCoords.length * 0.25)) : 0;
+        const initSegment = trip ? Math.min(validCoords.length - 2, Math.floor(validCoords.length * [0.25, 0.55, 0.12, 0.7][i % 4])) : 0;
 
         const state: SimulatedVehicleState = {
           vehicleId: v.id,
@@ -183,8 +189,9 @@ export class TelemetrySimulator {
           routeCoordinates: validCoords,
           currentSegmentIndex: initSegment,
           segmentProgress: 0.0,
-          speed: 78.5,
-          targetSpeed: 80.0,
+          speed: cruise,
+          targetSpeed: cruise,
+          phase: i * 17,
           rpm: 2150,
           engineTemp: 89.0,
           fuelLevel: v.fuelLevel || 84.0,
@@ -247,7 +254,9 @@ export class TelemetrySimulator {
         state.latAccel = 0.01;
       } else {
         // Active motion: accelerate/decelerate towards targetSpeed
-        state.speed += (state.targetSpeed - state.speed) * 0.04;
+        const phase = state.phase ?? 0;
+        const traffic = !state.scenarioMode || state.scenarioMode === 'NORMAL' ? Math.sin(this.tickCount * 0.01 + phase) * 4 : 0;
+        state.speed += (state.targetSpeed + traffic - state.speed) * 0.04;
         state.speed = Math.max(0, Math.min(120, state.speed));
 
         // Physical Haversine Distance Stepping (scaled by demo timeScale)
@@ -313,11 +322,21 @@ export class TelemetrySimulator {
             state.simulatedMar = 0.12;
             state.steerRate = 1.2;
             state.latAccel = 0.03;
+          } else if (state.scenarioMode === 'STORY') {
+            // Only the driver's face is scripted. The forecast, warning, alarm and recovery are the engine's own.
+            const ramp = (from: number, to: number) => Math.min(1, Math.max(0, (elapsedSec - from) / (to - from)));
+            const drowsy = ramp(8, 30) - ramp(38, 44);
+            state.simulatedEar = 0.32 - 0.17 * drowsy;
+            state.simulatedMar = 0.12 + 0.3 * drowsy;
+            state.simulatedStage = elapsedSec >= 34 && elapsedSec < 38 ? 3 : elapsedSec >= 31 && elapsedSec < 34 ? 2 : 0;
+            state.steerRate = 1.5 + Math.random();
+            state.latAccel = 0.05;
+            if (elapsedSec >= 60) this.triggerScenario('NORMAL', state.vehicleId);
           }
         } else {
           // Normal background variation
-          state.steerRate = Math.abs(Math.sin(this.tickCount * 0.2)) * 4.5 + (Math.random() * 1.5);
-          state.latAccel = (state.speed / 100.0) * 0.06 + Math.abs(Math.sin(this.tickCount * 0.1)) * 0.04;
+          state.steerRate = Math.abs(Math.sin(this.tickCount * 0.2 + phase)) * 4.5 + (Math.random() * 1.5);
+          state.latAccel = (state.speed / 100.0) * 0.06 + Math.abs(Math.sin(this.tickCount * 0.1 + phase)) * 0.04;
         }
 
         const baseRpm = 1400 + (state.speed / 100) * 1200;
@@ -408,7 +427,7 @@ export class TelemetrySimulator {
 
         const activeEar = useLiveCamera ? this.liveAdasCache.ear : state.simulatedEar;
         const activeMar = useLiveCamera ? this.liveAdasCache.mar : state.simulatedMar;
-        const activeRawStage = useLiveCamera ? this.liveAdasCache.stage : 0;
+        const activeRawStage = useLiveCamera ? this.liveAdasCache.stage : state.scenarioMode === 'STORY' ? state.simulatedStage ?? 0 : 0;
 
         if (useLiveCamera && activeRawStage >= 2) {
           const lastAlert = this.lastAlertEmitMs.get(state.vehicleId) || 0;
@@ -457,7 +476,8 @@ export class TelemetrySimulator {
           state.speed,
           state.tripId
         )
-          .then((a) => AlertDispatchService.fromAssessment(a, state.plateNumber, state.driverName))
+                    // A rehearsal must not text or email anyone.
+          .then((a) => state.scenarioMode !== 'STORY' && AlertDispatchService.fromAssessment(a, state.plateNumber, state.driverName))
           .catch(() => {});
       }
 
@@ -727,17 +747,20 @@ export class TelemetrySimulator {
    * Triggers a repeatable deterministic demo scenario on a vehicle.
    */
   public static triggerScenario(
-    scenario: 'SCENARIO_A' | 'SCENARIO_B' | 'SCENARIO_C' | 'NORMAL',
+    scenario: 'SCENARIO_A' | 'SCENARIO_B' | 'SCENARIO_C' | 'STORY' | 'NORMAL',
     vehicleId?: string
   ) {
     for (const [vId, state] of this.simulatedVehicles.entries()) {
       if (!vehicleId || vId === vehicleId || state.plateNumber === vehicleId) {
         state.scenarioMode = scenario;
         state.scenarioStartTick = this.tickCount;
+        state.simulatedStage = 0;
 
         if (scenario === 'NORMAL') {
           state.simulatedEar = 0.32;
           state.simulatedMar = 0.14;
+        } else if (scenario === 'STORY') {
+          ForecastEngine.resetForecast(state.vehicleId); // same start every time
         } else if (scenario === 'SCENARIO_A') {
           state.simulatedEar = 0.32;
           state.simulatedMar = 0.12;

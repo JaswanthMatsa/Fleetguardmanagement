@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node smoke.js"
+    "test": "node smoke.js",
+    "test:demo": "node demo.js"
   },
   "keywords": [],
   "author": "",

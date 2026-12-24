@@ -4,7 +4,7 @@ import { INDIAN_CITIES } from '../data/indian-cities';
 export const short = (s?: string | null) => (s || '').replace(/\s*\(.*?\)\s*$/, '');
 
 /** "Hyderabad Cyberabad Multi-Cargo Park (TS)" → "Hyderabad", falling back to the shortened original. */
-export const place = (hub?: string | null) => INDIAN_CITIES.find((c) => c.hubName === hub)?.name ?? short(hub);
+export const place = (hub?: string | null) => INDIAN_CITIES.find((c) => c.hubName === hub)?.name ?? INDIAN_CITIES.find((c) => hub?.includes(c.name))?.name ?? short(hub);
 
 const LABELS: Record<string, string> = {
   IN_PROGRESS: 'On the road', ON_TRIP: 'On trip', OFF_DUTY: 'Off duty', RUNNING: 'Driving', IDLE: 'Idle',

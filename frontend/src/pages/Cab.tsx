@@ -3,6 +3,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { useLive } from '../lib/live';
 import { place } from '../lib/format';
 import { RouteLine, Trace } from '../components/Trace';
+import { getLang, LANGS, PHRASES, say, saveLang, speaking, useCanSpeak } from '../lib/voice';
 import { chime, unlock } from '../lib/chime';
 import { Button } from '../components/ui';
 
@@ -14,6 +15,9 @@ const Cab = () => {
   const ch = t && safety[t.vehicleId]?.cognitiveHeadroom;
   const alert = t && alerts[t.vehicleId];
   const [sound, setSound] = useState(false);
+  const [lang, setLang] = useState(getLang);
+  const canSpeak = useCanSpeak(lang);
+  const text = PHRASES[lang];
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
 
@@ -27,24 +31,33 @@ const Cab = () => {
 
   useEffect(() => {
     if (!sound || level === 0) return;
-    const play = () => chime(level === 2 ? 980 : 620, level === 2 ? 0.35 : 0.2);
-    play();
-    const i = setInterval(play, level === 2 ? 900 : 15000);
-    return () => clearInterval(i);
-  }, [sound, level]);
+    const speak = () => say(lang, level);
+    const beep = () => { if (!speaking()) chime(level === 2 ? 980 : 620, level === 2 ? 0.35 : 0.2); };
+    beep();
+    speak();
+    const beeps = setInterval(beep, level === 2 ? 900 : 15000);
+    const words = setInterval(speak, level === 2 ? 7000 : 15000);
+    return () => { clearInterval(beeps); clearInterval(words); };
+  }, [sound, level, lang]);
 
-  const [word, style] = !t ? ['No trip', 'bg-surface']
-    : !driving ? ['Stopped', 'bg-surface']
-    : [['Good', 'bg-base'], ['Take a break', 'bg-warn text-on-accent'], ['Pull over', 'bg-bad text-on-accent']][level];
+  const [word, style] = !t ? [text.none, 'bg-surface']
+    : !driving ? [text.stopped, 'bg-surface']
+    : [[text.good, 'bg-base'], [text.rest, 'bg-warn text-on-accent'], [text.stop, 'bg-bad text-on-accent']][level];
 
   return (
     <div className={`dusk flex flex-1 min-h-96 flex-col justify-between p-6 transition-colors duration-500 ${style}`}>
       <div className="flex items-center justify-between gap-4">
         <p className="truncate text-lg font-medium">{t?.destinationName ? place(t.destinationName) : ''}</p>
+        <div className="flex items-center gap-2">
+        {sound && !canSpeak && <span className="text-sm opacity-70">Beep only</span>}
+        <select aria-label="Language" value={lang} onChange={(e) => { saveLang(e.target.value); setLang(getLang()); }} className="h-12 rounded-lg border border-current/20 bg-transparent px-2 [&_option]:text-black">
+          {LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select>
         <Button className="!h-12 !w-12 shrink-0 [&_svg]:!size-6 !text-inherit" aria-pressed={sound} aria-label="Alert sound" title="Alert sound" icon={sound ? <Volume2 /> : <VolumeX />} onClick={() => { unlock(); setSound(!sound); }} />
+        </div>
       </div>
       <div className="text-center">
-        <p role="status" className="display text-7xl font-semibold leading-none sm:text-9xl">{word}</p>
+        <p role="status" lang={lang} className={`text-balance display ${lang === 'en' ? 'text-7xl' : 'text-5xl'} font-semibold leading-tight sm:text-8xl`}>{word}</p>
         {driving && ch && level === 0 && <div className="mx-auto mt-8 max-w-md"><Trace data={ch} tone="good" className="h-28" /></div>}
       </div>
       <div className="space-y-4">

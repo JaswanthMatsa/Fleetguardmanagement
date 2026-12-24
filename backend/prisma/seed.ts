@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import path from 'path';
+import { fillFleet } from './demo-fleet';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -183,6 +184,8 @@ async function main() {
       createdAt: new Date(Date.now() - 45 * 60 * 1000) // 45 mins ago
     }
   });
+
+  await fillFleet(prisma);
 
   console.log('--- Database Seeding Complete ---');
 }
