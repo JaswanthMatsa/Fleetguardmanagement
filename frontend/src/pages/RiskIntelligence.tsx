@@ -7,7 +7,7 @@ import { Page } from '../components/ui';
 const RiskIntelligence = () => {
   const vehicles = useVehicles();
   const [picked, setPicked] = useState('');
-  const plate = picked || vehicles[0]?.plateNumber || '';
+  const plate = picked || (vehicles.find((v) => v.driverId) ?? vehicles[0])?.plateNumber || '';
   const { safety } = useVehicleLive(plate);
   return (
     <Page title="Risk" actions={<VehicleSelect vehicles={vehicles} value={plate} onChange={setPicked} />}>

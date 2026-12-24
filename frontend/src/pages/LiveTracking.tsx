@@ -17,7 +17,7 @@ const DEMOS = [['SCENARIO_A', 'Fatigue'], ['SCENARIO_B', 'Swerve'], ['SCENARIO_C
 const LiveTracking = () => {
   const vehicles = useVehicles();
   const [params, setParams] = useSearchParams();
-  const plate = params.get('v') || vehicles[0]?.plateNumber || '';
+  const plate = params.get('v') || (vehicles.find((v) => v.driverId) ?? vehicles[0])?.plateNumber || '';
   const { telemetry: t, safety, alert } = useVehicleLive(plate);
   const [route, setRoute] = useState<[number, number][]>();
   const [planning, setPlanning] = useState(false);
