@@ -5,6 +5,7 @@ import { OSRMService, PRESET_CORRIDORS, getHaversineDistanceMeters } from './osr
 import { InterventionEngine } from './intervention.engine';
 import { MacroFatigueService } from './macro-fatigue.service';
 import { ENV } from '../config/env';
+import { GeofenceService } from './geofence.service';
 import { AlertDispatchService } from './alert-dispatch.service';
 
 const prisma = new PrismaClient();
@@ -385,6 +386,7 @@ export class TelemetrySimulator {
 
       // Broadcast 10Hz telemetry
       emitTelemetryUpdate(payload);
+      if (this.tickCount % 5 === 0) GeofenceService.check(state, [payload.latitude, payload.longitude]);
 
       // Periodic Closed-Loop Safety Assessment (every 500ms = 5 ticks; ONLY when actively RUNNING and not paused)
       const isVehicleActivelyRunning =
@@ -819,6 +821,8 @@ export class TelemetrySimulator {
     };
 
     emitTelemetryUpdate(payload);
+    // Only a real device can leave the route; the simulation always follows it.
+    GeofenceService.check(state, [payload.latitude, payload.longitude], state.routeCoordinates);
 
     if (Date.now() - (state.lastSnapshotMs ?? 0) >= 10000) {
       state.lastSnapshotMs = Date.now();

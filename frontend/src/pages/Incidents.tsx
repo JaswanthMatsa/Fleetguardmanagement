@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Check, Download, Eye } from 'lucide-react';
-import api, { errorText } from '../services/api';
+import { Check, Download, Eye, FileText } from 'lucide-react';
+import api, { download, errorText } from '../services/api';
 import { useLive } from '../lib/live';
 import { label, short, TONES, when } from '../lib/format';
-import { Badge, Button, Card, Empty, Field, Modal, Page, Segmented, useToast } from '../components/ui';
+import { Badge, Button, Card, Empty, Field, Modal, Page, Segmented, useMore, useToast } from '../components/ui';
 
 type Status = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
 interface Incident {
@@ -33,19 +33,14 @@ const Incidents = () => {
       notify(`Marked ${label(data.status).toLowerCase()}`);
     } catch (e) { notify(errorText(e), 'bad'); } finally { setBusy(''); }
   };
-  const exportCsv = async () => {
-    try {
-      const { data } = await api.get('/safety/export', { responseType: 'blob' });
-      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: 'incidents.csv' });
-      a.click();
-      URL.revokeObjectURL(a.href);
-    } catch { notify('Export failed', 'bad'); }
-  };
+  const save = (url: string, file: string) => download(url, file).catch(() => notify('Export failed', 'bad'));
   const count = (s: Status) => (items ?? []).filter((i) => i.status === s).length;
   const shown = (items ?? []).filter((i) => (status === 'ALL' || i.status === status) && (severity === 'ALL' || i.severity === severity));
 
+  const [page, more] = useMore(shown);
+
   return (
-    <Page title="Incidents" actions={<Button icon={<Download />} onClick={exportCsv}>Export CSV</Button>}>
+    <Page title="Incidents" actions={<><Button icon={<FileText />} onClick={() => save('/safety/report?days=30', 'safety-report-30d.pdf')}>PDF</Button><Button icon={<Download />} onClick={() => save('/safety/export', 'incidents.csv')}>CSV</Button></>}>
       <div className="flex flex-wrap gap-3">
         <Segmented<Status | 'ALL'> label="Status" value={status} onChange={setStatus} options={[
           { value: 'OPEN', label: `Open ${count('OPEN')}` }, { value: 'ACKNOWLEDGED', label: `Seen ${count('ACKNOWLEDGED')}` },
@@ -56,7 +51,7 @@ const Incidents = () => {
       <Card className="!p-0">
         {shown.length === 0 ? <Empty>{items ? 'Nothing here' : 'Loading'}</Empty> : (
           <ul className="divide-y divide-line">
-            {shown.map((i) => (
+            {page.map((i) => (
               <li key={i.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 py-3 md:grid-cols-[6.5rem_1fr_9rem_7rem_12rem]">
                 <span className="hidden md:block"><Badge tone={TONES[i.severity]}>{label(i.severity)}</Badge></span>
                 <div className="min-w-0">
@@ -65,7 +60,7 @@ const Incidents = () => {
                   <p className="mt-1.5 flex items-center gap-2 text-xs text-slate-400 md:hidden"><Badge tone={TONES[i.severity]}>{label(i.severity)}</Badge>{when(i.createdAt)}</p>
                 </div>
                 <time className="hidden text-sm tabular-nums text-slate-400 md:block">{when(i.createdAt)}</time>
-                <span className="hidden md:block"><Badge tone={TONES[i.status]}>{label(i.status)}</Badge></span>
+                <span className="hidden md:block">{status === 'ALL' && <Badge tone={TONES[i.status]}>{label(i.status)}</Badge>}</span>
                 <div className="flex justify-end gap-2">
                   {i.status === 'OPEN' && <Button icon={<Eye />} title="Mark seen" aria-label="Mark seen" busy={busy === i.id} onClick={() => update(i.id, { status: 'ACKNOWLEDGED' })} />}
                   {i.status !== 'RESOLVED' && <Button icon={<Check />} aria-label="Resolve" onClick={() => { setNote(i.notes ?? ''); setResolving(i); }}><span className="hidden md:inline">Resolve</span></Button>}
@@ -74,6 +69,7 @@ const Incidents = () => {
             ))}
           </ul>
         )}
+        {more}
       </Card>
       {resolving && (
         <Modal title="Resolve incident" onClose={() => setResolving(null)}>

@@ -4,7 +4,9 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button } from './ui';
 
-interface Props { latitude?: number; longitude?: number; heading?: number; route?: [number, number][]; warn?: boolean }
+export type LatLng = [number, number];
+export interface Zone { id: string; name: string; polygon: LatLng[] }
+interface Props { latitude?: number; longitude?: number; heading?: number; route?: [number, number][]; warn?: boolean; zones?: Zone[]; draft?: LatLng[] | null; onPoint?: (p: LatLng) => void }
 
 const icon = (heading: number, warn?: boolean) =>
   L.divIcon({
@@ -15,7 +17,7 @@ const icon = (heading: number, warn?: boolean) =>
   });
 const dot = (at: [number, number], color: string) => L.circleMarker(at, { radius: 6, fillColor: color, color: '#0a0e16', weight: 2, fillOpacity: 1 });
 
-export const MapTracker = ({ latitude, longitude, heading = 0, route, warn }: Props) => {
+export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, zones, draft, onPoint }: Props) => {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const truck = useRef<L.Marker | null>(null);
@@ -44,12 +46,36 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn }: Pr
   }, [route]);
 
   useEffect(() => {
+    if (!map.current || !zones?.length) return;
+    const group = L.featureGroup(zones.map((z) => L.polygon(z.polygon, { color: '#f59e0b', weight: 2, fillOpacity: 0.12 }).bindTooltip(z.name))).addTo(map.current);
+    return () => { group.remove(); };
+  }, [zones]);
+
+  // Drawing: each click adds a corner, and the map stops following the vehicle.
+  const drawing = !!draft;
+  const point = useRef(onPoint);
+  useEffect(() => { point.current = onPoint; });
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !drawing) return;
+    const click = (e: L.LeafletMouseEvent) => point.current?.([e.latlng.lat, e.latlng.lng]);
+    m.on('click', click);
+    m.getContainer().style.cursor = 'crosshair';
+    return () => { m.off('click', click); m.getContainer().style.cursor = ''; };
+  }, [drawing]);
+  useEffect(() => {
+    if (!map.current || !draft?.length) return;
+    const group = L.featureGroup([L.polygon(draft, { color: '#f59e0b', weight: 2, dashArray: '5 5', interactive: false }), ...draft.map((p) => dot(p, '#f59e0b'))]).addTo(map.current);
+    return () => { group.remove(); };
+  }, [draft]);
+
+  useEffect(() => {
     if (!map.current || !ready) return;
     const at: [number, number] = [latitude, longitude];
     if (truck.current) truck.current.setLatLng(at).setIcon(icon(heading, warn));
     else { truck.current = L.marker(at, { icon: icon(heading, warn), zIndexOffset: 1000 }).addTo(map.current); map.current.setView(at, 9); }
-    if (follow) map.current.panTo(at, { animate: false });
-  }, [latitude, longitude, heading, warn, follow, ready]);
+    if (follow && !drawing) map.current.panTo(at, { animate: false });
+  }, [latitude, longitude, heading, warn, follow, ready, drawing]);
 
   return (
     <div className="relative h-full min-h-80 overflow-hidden rounded-xl border border-line">

@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { useLive } from '../lib/live';
-import { short } from '../lib/format';
+import { place } from '../lib/format';
 import { chime, unlock } from '../lib/chime';
 import { Bar, Button } from '../components/ui';
 
 /** In-cab screen: one word, one colour, readable at a glance. */
 const Cab = () => {
-  const { telemetry, safety, alert } = useLive();
+  const { telemetry, safety, alerts } = useLive();
   const all = Object.values(telemetry);
   const t = all.find((x) => x.status === 'RUNNING') ?? all[0];
   const ch = t && safety[t.vehicleId]?.cognitiveHeadroom;
+  const alert = t && alerts[t.vehicleId];
   const [sound, setSound] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
 
   const driving = t?.status === 'RUNNING';
-  const recent = driving && alert && alert.vehicleId === t.vehicleId && now - new Date(alert.timestamp).getTime() < 10000 ? alert.stage : 0;
+  const recent = driving && alert && now - new Date(alert.timestamp).getTime() < 10000 ? alert.stage : 0;
   // Never flash a new warning while the driver is mid-manoeuvre: the workload gate holds it.
   const held = ch?.forecast_delayed || ch?.isSuppressed;
   const level = !driving || !ch ? 0
@@ -38,7 +39,7 @@ const Cab = () => {
   return (
     <div className={`flex h-full min-h-96 flex-col justify-between p-6 transition-colors duration-500 ${style}`}>
       <div className="flex items-center justify-between gap-4">
-        <p className="truncate text-lg font-medium">{t?.destinationName ? short(t.destinationName) : ''}</p>
+        <p className="truncate text-lg font-medium">{t?.destinationName ? place(t.destinationName) : ''}</p>
         <Button className="!h-12 !w-12 shrink-0 [&_svg]:!size-6 !text-inherit" aria-pressed={sound} aria-label="Alert sound" title="Alert sound" icon={sound ? <Volume2 /> : <VolumeX />} onClick={() => { unlock(); setSound(!sound); }} />
       </div>
       <p role="status" className="text-center text-6xl font-semibold sm:text-8xl">{word}</p>

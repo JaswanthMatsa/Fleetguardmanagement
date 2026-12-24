@@ -1,4 +1,4 @@
-/** End-to-end smoke test. Start the backend and frontend first, against a disposable database: it adds and deletes a vehicle. */
+/** End-to-end smoke test. Start the backend and frontend first, against a disposable database: it adds and deletes a vehicle and a zone. */
 const { chromium } = require('playwright');
 
 const URL = process.env.APP_URL || 'http://localhost:5173';
@@ -75,8 +75,33 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 
     await admin.waitForSelector('text=Marked seen');
     check('incident marked seen', true);
   }
-  const [download] = await Promise.all([admin.waitForEvent('download'), admin.click('button:has-text("Export CSV")')]);
-  check('CSV exports', download.suggestedFilename() === 'incidents.csv');
+  const saves = async (selector, file) => {
+    const [d] = await Promise.all([admin.waitForEvent('download'), admin.click(selector)]);
+    const head = require('fs').readFileSync(await d.path()).subarray(0, 5).toString();
+    check(`${file} downloads`, d.suggestedFilename() === file && (!file.endsWith('.pdf') || head === '%PDF-'), `${d.suggestedFilename()} ${head}`);
+  };
+  await saves('button:text-is("CSV")', 'incidents.csv');
+  await saves('button:text-is("PDF")', 'safety-report-30d.pdf');
+  await visit(admin, '/trips');
+  await saves('[aria-label="PDF report"] >> nth=0', 'trip-KA-01-EQ-9821.pdf');
+
+  // Draw a zone around the vehicle: it is already known, so this counts as entering.
+  await visit(admin, '/tracking?v=KA-01-EQ-9821');
+  const zone = `Zone ${Date.now().toString().slice(-5)}`;
+  await admin.click('[aria-label=Zones]');
+  await admin.click('button:has-text("Draw zone")');
+  const box = await admin.locator('.leaflet-container').boundingBox();
+  for (const [x, y] of [[0.3, 0.3], [0.7, 0.3], [0.7, 0.8], [0.3, 0.8]]) await admin.mouse.click(box.x + box.width * x, box.y + box.height * y);
+  await admin.fill('main form input', zone);
+  await shot(admin, 'zone-draw');
+  await admin.click('main form button:text-is("Save")');
+  await admin.waitForSelector('[role=alert]:has-text("Entered zone")');
+  check('zone entry raises an alert', true);
+  await shot(admin, 'zone-alert');
+  await admin.click('[aria-label=Zones]');
+  await admin.click(`[aria-label="Delete ${zone}"]`);
+  await admin.waitForSelector(`text=${zone}`, { state: 'detached' });
+  check('zone deleted', true);
 
   const manager = await open('manager@fleetguard.ai', 'manager123');
   await visit(manager, '/vehicles');

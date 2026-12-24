@@ -150,6 +150,19 @@ export const Modal = ({ title, onClose, children }: { title: string; onClose: ()
   );
 };
 
+/** Long lists start short. */
+export const useMore = <T,>(items: T[], step = 10): [T[], ReactNode] => {
+  const [n, setN] = useState(step);
+  return [
+    items.slice(0, n),
+    items.length > n && (
+      <button key="more" type="button" onClick={() => setN(n + step * 2)} className="w-full border-t border-line py-3 text-sm text-slate-400 hover:text-white">
+        Show more
+      </button>
+    )
+  ];
+};
+
 export const Empty = ({ children }: { children: ReactNode }) => <p className="py-10 text-center text-sm text-slate-500">{children}</p>;
 
 /** const [toast, notify] = useToast() — render {toast} anywhere. */

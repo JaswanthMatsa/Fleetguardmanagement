@@ -267,3 +267,11 @@ model ForecastLog {
   @@index([tripId, timestamp])
 }
 
+
+/// An area drawn on the map. Entering it raises an incident.
+model Geofence {
+  id        String   @id @default(uuid())
+  name      String
+  polygon   String // JSON [[lat, lng], ...]
+  createdAt DateTime @default(now())
+}

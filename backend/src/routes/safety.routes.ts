@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { sendSafetyReport } from '../services/report.service';
 import { staffOnly } from '../middleware/rbac.middleware';
 import { PrismaClient } from '@prisma/client';
 import { emitSafetyAlert, SafetyAlertPayload } from '../socket/telemetry.socket';
@@ -227,6 +228,23 @@ const exportSafetyEventsCsv = async (_req: Request, res: Response) => {
     return res.status(500).json({ error: 'Failed to export safety events' });
   }
 };
+
+// PDF for auditors: every incident in the period
+const safetyReport = async (req: Request, res: Response) => {
+  try {
+    const days = Math.min(365, Math.max(1, parseInt(String(req.query.days ?? 30), 10) || 30));
+    const events = await prisma.driverSafetyEvent.findMany({
+      where: { createdAt: { gte: new Date(Date.now() - days * 86400000) } },
+      include: { vehicle: true, driver: { include: { user: { select: { name: true } } } } },
+      orderBy: { createdAt: 'desc' }
+    });
+    return sendSafetyReport(res, days, events);
+  } catch (error: any) {
+    console.error('Safety report error:', error);
+    return res.status(500).json({ error: 'Report failed' });
+  }
+};
+router.get('/report', staffOnly, safetyReport);
 
 // Mount both URL paths for maximum compatibility with ADAS worker and frontend
 router.get('/', staffOnly, getSafetyEvents);

@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, MapPin, Pause, Play, Plus, Square, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Hexagon, MapPin, Pause, Play, Plus, Square, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import api, { errorText } from '../services/api';
 import { useVehicleLive } from '../lib/live';
-import { label, short, TONES } from '../lib/format';
+import { label, place, short, TONES } from '../lib/format';
 import { AdasCameraFeed } from '../components/AdasCameraFeed';
-import { MapTracker } from '../components/MapTracker';
+import { MapTracker, type LatLng, type Zone } from '../components/MapTracker';
 import { HeadroomCard, ResponseCard, RiskCard } from '../components/Safety';
 import { TripModal } from '../components/TripModal';
 import { useVehicles, VehicleSelect } from '../components/VehicleSelect';
-import { Badge, Bar, Button, Card, Page, Segmented, Stat, useToast } from '../components/ui';
+import { Badge, Bar, Button, Card, Field, Modal, Page, Segmented, Stat, useToast } from '../components/ui';
 
 const DEMOS = [['SCENARIO_A', 'Fatigue'], ['SCENARIO_B', 'Swerve'], ['SCENARIO_C', 'Recovery'], ['NORMAL', 'Normal']].map(([value, l]) => ({ value, label: l }));
 
@@ -26,6 +26,20 @@ const LiveTracking = () => {
   const watch = useRef<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [toast, notify] = useToast();
+  const [zones, setZones] = useState<Zone[]>([]);
+  const [draft, setDraft] = useState<LatLng[] | null>(null);
+  const [zoneName, setZoneName] = useState('');
+  const [listing, setListing] = useState(false);
+
+  const loadZones = useCallback(() => api.get('/geofences').then((r) => setZones(r.data)).catch(() => {}), []);
+  useEffect(() => { loadZones(); }, [loadZones]);
+  const saveZone = async (e: FormEvent) => {
+    e.preventDefault();
+    try { await api.post('/geofences', { name: zoneName, polygon: draft }); setDraft(null); setZoneName(''); notify('Zone saved'); loadZones(); } catch (err) { notify(errorText(err), 'bad'); }
+  };
+  const removeZone = async (id: string) => {
+    try { await api.delete(`/geofences/${id}`); loadZones(); } catch (err) { notify(errorText(err), 'bad'); }
+  };
 
   const tripId = t?.tripId;
   useEffect(() => {
@@ -69,7 +83,7 @@ const LiveTracking = () => {
 
   const status = t?.status ?? 'IDLE';
   const driving = status === 'RUNNING';
-  const fresh = alert && driving && alert.stage >= 2 && now - new Date(alert.timestamp).getTime() < 15000;
+  const fresh = alert && driving && (alert.stage >= 2 || ['ZONE_ENTRY', 'OFF_ROUTE'].includes(alert.eventType)) && now - new Date(alert.timestamp).getTime() < 15000;
 
   return (
     <Page
@@ -80,6 +94,7 @@ const LiveTracking = () => {
           {driving && <Button icon={<Pause />} aria-label="Pause" title="Pause" onClick={() => post('/simulation/pause', {})} />}
           {status === 'PAUSED' && <Button icon={<Play />} aria-label="Resume" title="Resume" onClick={() => post('/simulation/resume', {})} />}
           {(driving || status === 'PAUSED') && <Button kind="danger" icon={<Square />} onClick={() => post('/simulation/stop', {}, 'Trip ended')}>End trip</Button>}
+          <Button icon={<Hexagon />} aria-label="Zones" title="Zones" onClick={() => setListing(true)} />
           <Button kind="primary" icon={<Plus />} disabled={!plate} onClick={() => setPlanning(true)}>New trip</Button>
         </>
       }
@@ -95,15 +110,23 @@ const LiveTracking = () => {
           <Card>
             <div className="mb-3 flex items-center justify-between gap-3 text-sm">
               <p className="flex min-w-0 items-center gap-2 font-medium">
-                <span className="truncate" title={t?.originName}>{short(t?.originName) || 'No trip'}</span>
-                {t?.destinationName && <><ArrowRight className="size-3.5 shrink-0 text-slate-500" /><span className="truncate" title={t.destinationName}>{short(t.destinationName)}</span></>}
+                <span className="truncate" title={t?.originName}>{place(t?.originName) || 'No trip'}</span>
+                {t?.destinationName && <><ArrowRight className="size-3.5 shrink-0 text-slate-500" /><span className="truncate" title={t.destinationName}>{place(t.destinationName)}</span></>}
               </p>
               <Badge tone={TONES[status]}>{label(status)}</Badge>
             </div>
             <Bar label="Trip progress" value={t?.tripProgressPct ?? 0} />
           </Card>
+          {draft && (
+            <form onSubmit={saveZone} className="flex flex-wrap items-end gap-2 rounded-xl border border-warn/40 bg-surface p-3">
+              <div className="min-w-40 flex-1"><Field label={draft.length < 3 ? 'Tap the map to mark corners' : 'Zone name'} required maxLength={60} value={zoneName} onChange={(e) => setZoneName(e.target.value)} /></div>
+              <Button icon={<Undo2 />} aria-label="Undo corner" title="Undo corner" disabled={!draft.length} onClick={() => setDraft(draft.slice(0, -1))} />
+              <Button onClick={() => setDraft(null)}>Cancel</Button>
+              <Button type="submit" kind="primary" disabled={draft.length < 3}>Save</Button>
+            </form>
+          )}
           <div className="min-h-80 flex-1">
-            <MapTracker latitude={t?.latitude} longitude={t?.longitude} heading={t?.heading} route={route} warn={safety?.cognitiveHeadroom.macroState === 'ADVISORY_ACTIVE'} />
+            <MapTracker latitude={t?.latitude} longitude={t?.longitude} heading={t?.heading} route={route} warn={safety?.cognitiveHeadroom.macroState === 'ADVISORY_ACTIVE'} zones={zones} draft={draft} onPoint={(p) => setDraft((d) => [...(d ?? []), p])} />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="Speed" value={t ? Math.round(t.speed) : '—'} unit="km/h" />
@@ -129,6 +152,20 @@ const LiveTracking = () => {
           </div>
         </Card>
       </div>
+      {listing && (
+        <Modal title="Zones" onClose={() => setListing(false)}>
+          <ul className="mb-4 divide-y divide-line">
+            {zones.length === 0 && <li className="py-4 text-sm text-slate-500">No zones yet</li>}
+            {zones.map((z) => (
+              <li key={z.id} className="flex items-center justify-between py-1 text-sm">
+                <span className="truncate">{z.name}</span>
+                <button type="button" aria-label={`Delete ${z.name}`} onClick={() => removeZone(z.id)} className="rounded-lg p-2 text-slate-500 hover:text-rose-300"><Trash2 className="size-4" /></button>
+              </li>
+            ))}
+          </ul>
+          <Button kind="primary" className="w-full" icon={<Plus />} onClick={() => { setListing(false); setDraft([]); }}>Draw zone</Button>
+        </Modal>
+      )}
       {planning && <TripModal plate={plate} driverId={vehicles.find((v) => v.plateNumber === plate)?.driverId} onClose={() => setPlanning(false)} onStarted={() => { setDemo('NORMAL'); notify('Trip started'); }} />}
       {toast}
     </Page>

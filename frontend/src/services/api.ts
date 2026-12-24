@@ -25,4 +25,12 @@ api.interceptors.response.use(
 
 export const errorText = (e: any): string => e?.response?.data?.error || 'Something went wrong';
 
+/** Fetches a file with the session token and saves it. */
+export const download = async (url: string, filename: string) => {
+  const { data } = await api.get(url, { responseType: 'blob' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: filename });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
 export default api;

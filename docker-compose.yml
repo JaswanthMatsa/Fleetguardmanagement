@@ -33,6 +33,7 @@ services:
       FRONTEND_URL: ${APP_ORIGIN:-http://localhost:8080}
       ML_SERVICE_URL: http://ml:5001
       ADAS_SERVICE_URL: ${ADAS_SERVICE_URL_DOCKER:-http://host.docker.internal:5050}
+      OSRM_BASE_URL: ${OSRM_BASE_URL:-https://router.project-osrm.org}
       ADAS_EDGE_TOKEN: ${ADAS_EDGE_TOKEN:-}
       MQTT_URL: ${MQTT_URL:-}
       MQTT_USERNAME: ${MQTT_USERNAME:-}
@@ -53,6 +54,25 @@ services:
       - backend
     ports:
       - "8080:80"
+
+  # Optional own routing server. Put a map extract at osrm/map.osm.pbf, then:
+  #   docker compose --profile routing-setup run --rm osrm-prepare
+  #   OSRM_BASE_URL=http://osrm:5000 docker compose --profile routing up -d
+  osrm-prepare:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    profiles: [routing-setup]
+    volumes:
+      - ./osrm:/data
+    command: sh -c "osrm-extract -p /opt/car.lua /data/map.osm.pbf && osrm-partition /data/map.osrm && osrm-customize /data/map.osrm"
+    restart: "no"
+
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    profiles: [routing]
+    volumes:
+      - ./osrm:/data
+    command: osrm-routed --algorithm mld --max-table-size 100 /data/map.osrm
+    restart: unless-stopped
 
 volumes:
   postgres_data:

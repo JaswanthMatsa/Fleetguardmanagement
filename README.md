@@ -2,7 +2,7 @@
 
 FleetGuard AI is an end-to-end fleet operations and proactive driver-safety platform combining a React dashboard, a Node.js/Express API, real-time 10 Hz vehicle telemetry, a MediaPipe 478-point Edge ADAS webcam worker, and a FastAPI ML predictive risk microservice. The repository also includes an ML evaluation/calibration workspace (`ml/`) for real-world dataset benchmarking.
 
-> **Project status:** The full stack runs locally or with Docker Compose + PostgreSQL. The risk model is trained on **synthetic** data only; training and evaluation on real datasets (`YawDD`, `UTA-RLDD`, `DMD`) is still open (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
+> **Project status:** The full stack runs locally or with Docker Compose + PostgreSQL. The risk model is trained on **synthetic** data only; the training code for real datasets (`YawDD`, `UTA-RLDD`, `DMD`) is ready, but the data has to be requested from its owners (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
 
 ## What it includes
 
@@ -127,6 +127,7 @@ Serves `/predict`, `/explain`, and `/health` on `http://localhost:5001`. If not 
 | `npm start` | Run the compiled server |
 | `npm run seed` | Seed initial demo data |
 | `npm run test:all` | Run the ordered backend scenario suite (clears forecast logs of the test vehicles; use a disposable `DATABASE_URL`) |
+| `npm run test:geofence` | Check zone and off-route rules |
 | `npm run test:access` | Check roles, ingest validation, and alert dispatch |
 | `npm run benchmark:latency` | Run the safety-cycle latency benchmark |
 
@@ -211,6 +212,36 @@ curl -X POST http://localhost:5000/api/telemetry/ingest -H "Authorization: Beare
 Or set `MQTT_URL` and publish the same JSON to `fleet/<plate>/telemetry`. A vehicle with live readings pauses its simulation for 15 seconds after each one.
 
 Stage 3 events, or headroom at or below 0.30, go to a webhook, Twilio SMS or SendGrid email, at most once per vehicle every 5 minutes. See `.env.example`.
+
+## Zones and reports
+
+On the Live page, the hexagon button lists zones and lets staff draw one on the map. A vehicle entering a zone raises an incident. A vehicle sending real GPS also raises one when it is more than 1 km off its trip's route.
+
+PDF reports: **Incidents → PDF** (last 30 days) and the document button on each trip.
+
+Databases created before this feature need one `npx prisma db push` in `backend/`.
+
+## Own routing server (optional)
+
+Routes come from the public OSRM demo server by default. To host your own, download a map extract (for example from Geofabrik) to `osrm/map.osm.pbf`. All of India needs a lot of memory to prepare; a single zone is much lighter.
+
+```bash
+docker compose --profile routing-setup run --rm osrm-prepare
+```
+
+```bash
+OSRM_BASE_URL=http://osrm:5000 docker compose --profile routing up -d
+```
+
+## Training on real footage
+
+The datasets must be requested from their owners. After running `ml/extract_features.py` on each fold (see [ml/PASS4_REPORT.md](ml/PASS4_REPORT.md)):
+
+```bash
+python ml/src/train_real.py --feature_dir ml/features --label label_drowsy
+```
+
+Whole subjects are held out, and the report gives AUC with a 95% interval. The live service does not use this model until you review it and choose to.
 
 ## Database notes
 

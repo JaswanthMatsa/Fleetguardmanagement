@@ -13,6 +13,7 @@ import riskRoutes from './routes/risk.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import simulationRoutes from './routes/simulation.routes';
 import telemetryRoutes from './routes/telemetry.routes';
+import geofenceRoutes from './routes/geofence.routes';
 import notificationRoutes from './routes/notification.routes';
 
 export const createApp = () => {
@@ -54,6 +55,7 @@ export const createApp = () => {
   app.use('/api/risk', authenticateJwt, staffOnly, riskRoutes);
   app.use('/api/analytics', authenticateJwt, staffOnly, analyticsRoutes);
   app.use('/api/simulation', authenticateJwt, staffOnly, simulationRoutes);
+  app.use('/api/geofences', authenticateJwt, staffOnly, geofenceRoutes);
   app.use('/api/notifications', authenticateJwt, staffOnly, notificationRoutes);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

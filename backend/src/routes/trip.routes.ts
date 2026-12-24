@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { requireRole, staffOnly, STAFF } from '../middleware/rbac.middleware';
 import { PrismaClient } from '@prisma/client';
+import { sendTripReport } from '../services/report.service';
 import { OSRMService } from '../services/osrm.service';
 import { AuthRequest } from '../middleware/auth.middleware';
 
@@ -80,6 +81,26 @@ router.get('/active', tripReaders, async (req: AuthRequest, res: Response) => {
     });
   } catch (error: any) {
     return res.status(500).json({ error: 'Failed to fetch active trip' });
+  }
+});
+
+// GET /api/trips/:id/report — PDF
+router.get('/:id/report', tripReaders, async (req: AuthRequest, res: Response) => {
+  try {
+    const trip = await prisma.trip.findFirst({
+      where: { id: req.params.id, ...tripScope(req) },
+      include: {
+        vehicle: true,
+        driver: { include: { user: { select: { name: true } } } },
+        driverSafetyEvents: { orderBy: { createdAt: 'desc' } }
+      }
+    });
+    if (!trip) return res.status(404).json({ error: 'Trip not found' });
+    const s = await prisma.vehicleTelemetry.aggregate({ where: { tripId: trip.id }, _avg: { speed: true }, _max: { speed: true } });
+    return sendTripReport(res, trip, { avg: s._avg.speed, max: s._max.speed });
+  } catch (error: any) {
+    console.error('Trip report error:', error);
+    return res.status(500).json({ error: 'Report failed' });
   }
 });
 

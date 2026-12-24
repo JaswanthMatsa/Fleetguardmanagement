@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
-import api, { errorText } from '../services/api';
-import { label, plural, short, TONES, when } from '../lib/format';
-import { Badge, Card, Empty, Page, SearchBox } from '../components/ui';
+import { ArrowRight, FileText } from 'lucide-react';
+import api, { download, errorText } from '../services/api';
+import { label, place, plural, short, TONES, when } from '../lib/format';
+import { Badge, Button, Card, Empty, Page, SearchBox, useMore, useToast } from '../components/ui';
 
 interface Trip {
   id: string; origin: string; destination: string; distance: number; estimatedDuration: number; status: string; startedAt?: string;
@@ -18,32 +18,37 @@ const TripHistory = () => {
   }, []);
   const shown = (trips ?? []).filter((t) => [t.origin, t.destination, t.vehicle?.plateNumber, t.driver?.user?.name].join(' ').toLowerCase().includes(q.toLowerCase()));
 
+  const [page, more] = useMore(shown);
+  const [toast, notify] = useToast();
+
   return (
     <Page title="Trips" actions={<SearchBox value={q} onChange={setQ} />}>
       <Card className="!p-0">
         {shown.length === 0 ? <Empty>{error || (trips ? 'No trips' : 'Loading')}</Empty> : (
           <ul className="divide-y divide-line">
-            {shown.map((t) => (
+            {page.map((t) => (
               <li key={t.id} className="grid gap-x-6 gap-y-2 px-4 py-3.5 md:grid-cols-[1fr_auto] md:items-center">
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                    <span className="truncate" title={t.origin}>{short(t.origin)}</span>
+                    <span className="truncate" title={t.origin}>{place(t.origin)}</span>
                     <ArrowRight className="size-3.5 shrink-0 text-slate-500" />
-                    <span className="truncate" title={t.destination}>{short(t.destination)}</span>
+                    <span className="truncate" title={t.destination}>{place(t.destination)}</span>
                   </p>
                   <p className="mt-0.5 truncate text-xs text-slate-400">{t.vehicle?.plateNumber} · {short(t.driver?.user?.name)} · {when(t.startedAt)}</p>
                 </div>
                 <div className="flex items-center gap-5 text-sm tabular-nums">
                   <span className="md:w-20 md:text-right">{Math.round(t.distance)} km</span>
-                  <span className="md:w-14 md:text-right">{t.estimatedDuration.toFixed(1)} h</span>
-                  <span className={`md:w-20 md:text-right ${t._count?.driverSafetyEvents ? 'text-amber-300' : 'text-slate-500'}`}>{plural(t._count?.driverSafetyEvents ?? 0, 'alert')}</span>
-                  <span className="md:w-28"><Badge tone={TONES[t.status]}>{label(t.status)}</Badge></span>
+                  <span className={`md:w-20 md:text-right ${t._count?.driverSafetyEvents ? 'text-amber-300' : 'text-slate-500'}`}>{t._count?.driverSafetyEvents ? plural(t._count.driverSafetyEvents, 'alert') : ''}</span>
+                  <span className="md:w-28">{t.status !== 'COMPLETED' && <Badge tone={TONES[t.status]}>{label(t.status)}</Badge>}</span>
+                  <Button icon={<FileText />} aria-label="PDF report" title="PDF report" onClick={() => download(`/trips/${t.id}/report`, `trip-${t.vehicle?.plateNumber ?? t.id}.pdf`).catch(() => notify('Report failed', 'bad'))} />
                 </div>
               </li>
             ))}
           </ul>
         )}
+        {more}
       </Card>
+      {toast}
     </Page>
   );
 };

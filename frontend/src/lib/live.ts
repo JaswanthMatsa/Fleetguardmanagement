@@ -68,11 +68,12 @@ interface State {
   connected: boolean;
   telemetry: Record<string, Telemetry>; // by vehicle id
   safety: Record<string, Safety>;
-  alert: Alert | null;
+  alert: Alert | null; // latest, any vehicle
+  alerts: Record<string, Alert>; // latest per vehicle, so one truck never hides another's
 }
 
 /** One socket for the whole app. Updates arrive at 10 Hz per vehicle and are flushed to React 5 times a second. */
-let state: State = { connected: false, telemetry: {}, safety: {}, alert: null };
+let state: State = { connected: false, telemetry: {}, safety: {}, alert: null, alerts: {} };
 let pending: State = state;
 let timer: number | undefined;
 let socket: Socket | null = null;
@@ -105,7 +106,8 @@ const connect = () => {
     const id = Object.values(pending.telemetry).find((t) => t.plateNumber === s.vehicleId)?.vehicleId ?? s.vehicleId;
     update({ safety: { ...pending.safety, [id]: s } });
   });
-  socket.on('safety:alert', (alert: Alert) => update({ alert }));
+  socket.on('safety:alert', (alert: Alert) =>
+    update({ alert, alerts: alert.vehicleId ? { ...pending.alerts, [alert.vehicleId]: alert } : pending.alerts }));
 };
 
 /** Mounted once by the signed-in layout. */
@@ -116,7 +118,7 @@ export const useLiveConnection = () =>
       if (--users === 0) {
         socket?.disconnect();
         socket = null;
-        pending = { connected: false, telemetry: {}, safety: {}, alert: null };
+        pending = { connected: false, telemetry: {}, safety: {}, alert: null, alerts: {} };
         update({});
       }
     };
@@ -133,13 +135,13 @@ export const useLive = () => useSyncExternalStore(subscribe, () => state);
 
 /** Live data for one vehicle, by plate or id. Undefined until the server has sent something. */
 export const useVehicleLive = (key?: string) => {
-  const { connected, telemetry, safety, alert } = useLive();
+  const { connected, telemetry, safety, alerts } = useLive();
   const t = Object.values(telemetry).find((x) => x.plateNumber === key || x.vehicleId === key);
   const id = t?.vehicleId;
   return {
     connected,
     telemetry: t,
     safety: id ? safety[id] : undefined,
-    alert: alert && id && alert.vehicleId === id ? alert : null
+    alert: (id && alerts[id]) || null
   };
 };
