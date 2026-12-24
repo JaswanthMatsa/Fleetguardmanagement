@@ -49,7 +49,7 @@ export const AdasCameraFeed = ({ driving, notify }: { driving: boolean; notify: 
       <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-base">
         {on ? (
           <img key={streamKey} src={`/api/adas/stream?k=${streamKey}&token=${encodeURIComponent(localStorage.getItem('token') ?? '')}`} alt="Driver in the cab" className="h-full w-full object-cover" onError={() => setTimeout(() => setStreamKey((k) => k + 1), 2000)} />
-        ) : <VideoOff className="size-8 text-slate-600" />}
+        ) : <VideoOff className="size-8 text-faint" />}
       </div>
       <div className="mt-3 flex items-center gap-2">
         <Button className="flex-1" busy={busy} disabled={!online} icon={on ? <VideoOff /> : <Video />} onClick={() => send('/adas/toggle_camera', { enabled: !on })}>{on ? 'Turn off' : 'Turn on'}</Button>

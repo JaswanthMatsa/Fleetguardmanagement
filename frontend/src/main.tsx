@@ -1,3 +1,4 @@
+import '@fontsource-variable/anek-latin';
 import '@fontsource-variable/ibm-plex-sans';
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

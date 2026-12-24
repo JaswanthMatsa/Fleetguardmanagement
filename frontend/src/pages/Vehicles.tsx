@@ -46,22 +46,22 @@ const Vehicles = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h2 className="text-lg font-semibold">{v.plateNumber}</h2>
-                    <p className="truncate text-sm text-slate-400" title={v.model}>{short(v.model)}</p>
+                    <p className="truncate text-sm text-muted" title={v.model}>{short(v.model)}</p>
                   </div>
                   <Badge tone={TONES[v.status]}>{label(v.status)}</Badge>
                 </div>
                 {([['Fuel', fuel], ['Health', v.healthScore]] as const).map(([name, value]) => (
                   <div key={name} className="space-y-1.5">
-                    <div className="flex justify-between text-xs"><span className="text-slate-400">{name}</span><span className="tabular-nums">{Math.round(value)}%</span></div>
+                    <div className="flex justify-between text-xs"><span className="text-muted">{name}</span><span className="tabular-nums">{Math.round(value)}%</span></div>
                     <Bar label={name} value={value} tone={level(value)} />
                   </div>
                 ))}
                 <div className="flex h-8 items-center justify-between text-sm">
-                  <span className="truncate text-slate-300">{short(v.driver?.user?.name) || <span className="text-slate-500">No driver</span>}</span>
+                  <span className="truncate text-ink-2">{short(v.driver?.user?.name) || <span className="text-muted">No driver</span>}</span>
                   <span className="flex items-center gap-1 tabular-nums">
                     {live && `${Math.round(live.speed)} km/h`}
                     {user?.role === 'ADMIN' && (
-                      <button type="button" aria-label={`Delete ${v.plateNumber}`} onClick={() => setRemoving(v)} className="-mr-2 rounded-lg p-2 text-slate-500 hover:text-bad"><Trash2 className="size-4" /></button>
+                      <button type="button" aria-label={`Delete ${v.plateNumber}`} onClick={() => setRemoving(v)} className="-mr-2 rounded-lg p-2 text-muted hover:text-bad"><Trash2 className="size-4" /></button>
                     )}
                   </span>
                 </div>
@@ -82,7 +82,7 @@ const Vehicles = () => {
       )}
       {removing && (
         <Modal title={`Delete ${removing.plateNumber}?`} onClose={() => setRemoving(null)}>
-          <p className="mb-5 text-sm text-slate-300">Its trips and telemetry are deleted too.</p>
+          <p className="mb-5 text-sm text-ink-2">Its trips and telemetry are deleted too.</p>
           <div className="flex justify-end gap-2">
             <Button onClick={() => setRemoving(null)}>Cancel</Button>
             <Button kind="danger" busy={busy} onClick={() => act(() => api.delete(`/vehicles/${removing.id}`), 'Vehicle deleted', () => setRemoving(null))}>Delete</Button>

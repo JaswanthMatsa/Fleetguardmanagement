@@ -46,7 +46,7 @@ const Settings = () => {
   };
   const row = (name: string, on: boolean | undefined, text: string) => (
     <div key={name} className="flex items-center justify-between py-2.5 text-sm">
-      <span className="text-slate-300">{name}</span>
+      <span className="text-ink-2">{name}</span>
       <Badge tone={on ? 'good' : 'mute'}>{text}</Badge>
     </div>
   );
@@ -65,7 +65,7 @@ const Settings = () => {
           <div className="divide-y divide-line">
             {CHANNELS.map(([id, name]) => { const on = alerts?.channels.includes(id); return row(name, on, on ? 'On' : 'Not set up'); })}
             {alerts?.recent.slice(0, 3).map((r) => (
-              <p key={r.at + r.channel} className="flex justify-between py-2.5 text-xs text-slate-400"><span>{r.channel} {r.ok ? 'sent' : `failed · ${r.error}`}</span><time>{when(r.at)}</time></p>
+              <p key={r.at + r.channel} className="flex justify-between py-2.5 text-xs text-muted"><span>{r.channel} {r.ok ? 'sent' : `failed · ${r.error}`}</span><time>{when(r.at)}</time></p>
             ))}
           </div>
         </Card>

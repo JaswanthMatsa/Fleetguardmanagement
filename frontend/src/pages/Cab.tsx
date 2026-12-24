@@ -35,20 +35,20 @@ const Cab = () => {
 
   const [word, style] = !t ? ['No trip', 'bg-surface']
     : !driving ? ['Stopped', 'bg-surface']
-    : [['Good', 'bg-base'], ['Take a break', 'bg-warn text-slate-950'], ['Pull over', 'bg-bad text-slate-950']][level];
+    : [['Good', 'bg-base'], ['Take a break', 'bg-warn text-on-accent'], ['Pull over', 'bg-bad text-on-accent']][level];
 
   return (
-    <div className={`flex h-full min-h-96 flex-col justify-between p-6 transition-colors duration-500 ${style}`}>
+    <div className={`dusk flex flex-1 min-h-96 flex-col justify-between p-6 transition-colors duration-500 ${style}`}>
       <div className="flex items-center justify-between gap-4">
         <p className="truncate text-lg font-medium">{t?.destinationName ? place(t.destinationName) : ''}</p>
         <Button className="!h-12 !w-12 shrink-0 [&_svg]:!size-6 !text-inherit" aria-pressed={sound} aria-label="Alert sound" title="Alert sound" icon={sound ? <Volume2 /> : <VolumeX />} onClick={() => { unlock(); setSound(!sound); }} />
       </div>
       <div className="text-center">
-        <p role="status" className="text-6xl font-semibold tracking-tight sm:text-8xl">{word}</p>
+        <p role="status" className="display text-7xl font-semibold leading-none sm:text-9xl">{word}</p>
         {driving && ch && level === 0 && <div className="mx-auto mt-8 max-w-md"><Trace data={ch} tone="good" className="h-28" /></div>}
       </div>
       <div className="space-y-4">
-        {t && <p className="text-center text-6xl font-medium tracking-tight">{Math.round(t.speed)} <span className="text-xl font-normal opacity-70">km/h</span></p>}
+        {t && <p className="display text-center text-7xl font-semibold leading-none">{Math.round(t.speed)} <span className="text-xl font-normal opacity-70">km/h</span></p>}
         {t && level === 0 && <RouteLine progress={t.tripProgressPct} from={place(t.originName)} to={place(t.destinationName)} />}
       </div>
     </div>

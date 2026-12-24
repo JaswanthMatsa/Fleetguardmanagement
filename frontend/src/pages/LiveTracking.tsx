@@ -108,7 +108,7 @@ const LiveTracking = () => {
       }
     >
       {fresh && (
-        <div role="alert" className={`flex items-center gap-3 rounded-lg px-4 py-3 text-lg font-semibold ${alert.stage >= 3 ? 'bg-bad text-slate-950' : 'bg-warn text-slate-950'}`}>
+        <div role="alert" className={`flex items-center gap-3 display rounded-2xl px-5 py-4 text-2xl font-semibold leading-none ${alert.stage >= 3 ? 'bg-bad text-on-accent' : 'bg-marigold text-ink'}`}>
           <TriangleAlert className="size-5" /> {label(alert.eventType)} · {short(t?.driverName) || plate}
         </div>
       )}
@@ -126,11 +126,11 @@ const LiveTracking = () => {
           <div className="relative min-h-80 flex-1 lg:min-h-0">
             <MapTracker latitude={t?.latitude} longitude={t?.longitude} heading={t?.heading} route={route} warn={safety?.cognitiveHeadroom.macroState === 'ADVISORY_ACTIVE'} zones={zones} draft={draft} onPoint={(p) => setDraft((d) => [...(d ?? []), p])} />
           </div>
-          <div className="grid items-center gap-x-8 gap-y-4 rounded-lg border border-line bg-surface p-4 xl:grid-cols-[auto_1fr]">
+          <div className="grid items-center gap-x-8 gap-y-4 rounded-2xl bg-surface p-5 shadow-card xl:grid-cols-[auto_1fr]">
             <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
-              <p className="text-5xl font-medium leading-none tracking-tight">{t ? Math.round(t.speed) : '—'}<span className="ml-1.5 text-[1rem] tracking-normal text-slate-400">km/h</span></p>
+              <p className="display text-6xl font-semibold leading-none">{t ? Math.round(t.speed) : '—'}<span className="ml-1.5 text-[1rem] font-sans font-normal text-muted">km/h</span></p>
               {gauges.map(([name, value, unit, bad]) => (
-                <p key={name}><span className="block text-xs text-slate-400">{name}</span><span className={`text-lg font-medium ${bad ? 'text-bad' : ''}`}>{value}</span> <span className="text-xs text-slate-400">{unit}</span></p>
+                <p key={name}><span className="block text-xs text-muted">{name}</span><span className={`text-lg font-medium ${bad ? 'text-bad' : ''}`}>{value}</span> <span className="text-xs text-muted">{unit}</span></p>
               ))}
             </div>
             <RouteLine progress={t?.tripProgressPct ?? 0} from={place(t?.originName)} to={place(t?.destinationName)} />
@@ -156,11 +156,11 @@ const LiveTracking = () => {
       {listing && (
         <Modal title="Zones" onClose={() => setListing(false)}>
           <ul className="mb-4 divide-y divide-line">
-            {zones.length === 0 && <li className="py-4 text-sm text-slate-500">No zones yet</li>}
+            {zones.length === 0 && <li className="py-4 text-sm text-muted">No zones yet</li>}
             {zones.map((z) => (
               <li key={z.id} className="flex items-center justify-between py-1 text-sm">
                 <span className="truncate">{z.name}</span>
-                <button type="button" aria-label={`Delete ${z.name}`} onClick={() => removeZone(z.id)} className="rounded-lg p-2 text-slate-500 hover:text-bad"><Trash2 className="size-4" /></button>
+                <button type="button" aria-label={`Delete ${z.name}`} onClick={() => removeZone(z.id)} className="rounded-lg p-2 text-muted hover:text-bad"><Trash2 className="size-4" /></button>
               </li>
             ))}
           </ul>

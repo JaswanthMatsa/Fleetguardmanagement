@@ -12,7 +12,7 @@ const factorName = (f: string) => FACTORS.find(([re]) => re.test(f))?.[1] ?? f;
 /** Big reading with its context on the right. */
 const Reading = ({ value, note, tone }: { value: number; note?: string | false; tone: Tone }) => (
   <div className="flex items-end justify-between gap-3">
-    <p className="text-5xl font-medium leading-none tracking-tight">{Math.round(value)}<span className="ml-1 text-xl text-slate-400">%</span></p>
+    <p className="display text-6xl font-semibold leading-none">{Math.round(value)}<span className="ml-1 text-xl text-muted">%</span></p>
     {note && <p className="text-right text-sm font-medium" style={{ color: INK[tone] }}>{note}</p>}
   </div>
 );
@@ -32,14 +32,14 @@ export const HeadroomCard = ({ data }: { data?: Headroom }) => {
         <Reading value={pct} tone={TONES[data.headroomLevel]} note={ttc != null && (ttc < 1 ? 'At limit' : `Limit in ${duration(ttc)}`)} />
         <div>
           <Trace data={data} tone={TONES[data.headroomLevel]} />
-          <div className="mt-1.5 flex justify-between text-xs text-slate-400"><span>Limit {Math.round(limit * 100)}%</span><span>Forecast</span></div>
+          <div className="mt-1.5 flex justify-between text-xs text-muted"><span>Limit {Math.round(limit * 100)}%</span><span>Forecast</span></div>
         </div>
         {strain && (
           <div className="grid grid-cols-2 gap-x-5 gap-y-3 border-t border-line pt-3">
             {[...strain, ['Fatigue, 10 min', fatigue / 100] as const].map(([name, v]) => (
               <div key={name} className="space-y-1.5 last:col-span-2">
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">{name}</span>
+                  <span className="text-muted">{name}</span>
                   <span className="tabular-nums">{Math.round(v * 100)}%</span>
                 </div>
                 <Bar label={name} value={v * 100} tone={name.startsWith('Fatigue') && v >= 0.65 ? 'warn' : 'info'} />
@@ -65,7 +65,7 @@ export const RiskCard = ({ score, level, factors }: { score?: number; level?: st
           {rows.map((f) => (
             <div key={f.factor} className="space-y-1.5">
               <div className="flex justify-between text-xs">
-                <span className="text-slate-400">{factorName(f.factor)}</span>
+                <span className="text-muted">{factorName(f.factor)}</span>
                 <span className="tabular-nums">{f.impact >= 0 ? '+' : '−'}{Math.abs(Math.round(f.impact * 100))}</span>
               </div>
               <Bar label={factorName(f.factor)} value={Math.abs(f.impact) * 100} />
@@ -108,15 +108,15 @@ export const ResponseCard = ({ data }: { data?: Safety }) => {
     <Card title="Response" aside={held && <Badge tone="info">Held</Badge>}>
       <div className="space-y-4">
         <dl className="grid grid-cols-2 gap-3">
-          <div><dt className="text-xs text-slate-400">Alert</dt><dd className="mt-1 text-lg font-medium">{ACTIONS[ch.recommendedIntervention] ?? '—'}</dd></div>
-          <div><dt className="text-xs text-slate-400">Recovery</dt><dd className="mt-1 text-lg font-medium">{isRecovered ? 'Attentive' : `${seen.toFixed(1)} / ${need.toFixed(1)}s`}</dd></div>
+          <div><dt className="text-xs text-muted">Alert</dt><dd className="mt-1 text-lg font-medium">{ACTIONS[ch.recommendedIntervention] ?? '—'}</dd></div>
+          <div><dt className="text-xs text-muted">Recovery</dt><dd className="mt-1 text-lg font-medium">{isRecovered ? 'Attentive' : `${seen.toFixed(1)} / ${need.toFixed(1)}s`}</dd></div>
         </dl>
         <ol className="space-y-2.5 border-t border-line pt-3 text-sm" aria-live="polite">
-          {log.length === 0 && <li className="text-slate-500">No changes yet</li>}
+          {log.length === 0 && <li className="text-muted">No changes yet</li>}
           {log.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3">
               <Badge tone={e.tone}>{e.text}</Badge>
-              <time className="text-xs tabular-nums text-slate-500">{e.time}</time>
+              <time className="text-xs tabular-nums text-muted">{e.time}</time>
             </li>
           ))}
         </ol>

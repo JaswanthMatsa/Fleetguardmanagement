@@ -48,20 +48,20 @@ const Drivers = () => {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="truncate font-semibold" title={d.user?.email}>{short(d.user?.name)}</h2>
-                  <p className="truncate text-xs text-slate-400">{d.vehicles?.[0]?.plateNumber ?? 'No vehicle'}</p>
+                  <p className="truncate text-xs text-muted">{d.vehicles?.[0]?.plateNumber ?? 'No vehicle'}</p>
                 </div>
                 <Badge tone={TONES[d.status]}>{label(d.status)}</Badge>
               </div>
               <div className="space-y-1.5">
-                <div className="flex justify-between text-xs"><span className="text-slate-400">Safety score</span><span className="tabular-nums">{Math.round(d.safetyRating)}</span></div>
+                <div className="flex justify-between text-xs"><span className="text-muted">Safety score</span><span className="tabular-nums">{Math.round(d.safetyRating)}</span></div>
                 <Bar label="Safety score" value={d.safetyRating} tone={d.safetyRating >= 85 ? 'good' : d.safetyRating >= 70 ? 'warn' : 'bad'} />
               </div>
-              <div className="flex h-8 items-center justify-between text-sm tabular-nums text-slate-300">
+              <div className="flex h-8 items-center justify-between text-sm tabular-nums text-ink-2">
                 <span>{plural(d._count?.trips ?? 0, 'trip')}</span>
                 <span className="flex items-center gap-1">
                   {plural(d._count?.driverSafetyEvents ?? 0, 'alert')}
                   {user?.role === 'ADMIN' && (
-                    <button type="button" aria-label={`Delete ${short(d.user?.name)}`} onClick={() => setRemoving(d)} className="-mr-2 rounded-lg p-2 text-slate-500 hover:text-bad"><Trash2 className="size-4" /></button>
+                    <button type="button" aria-label={`Delete ${short(d.user?.name)}`} onClick={() => setRemoving(d)} className="-mr-2 rounded-lg p-2 text-muted hover:text-bad"><Trash2 className="size-4" /></button>
                   )}
                 </span>
               </div>
@@ -81,13 +81,13 @@ const Drivers = () => {
       )}
       {created && (
         <Modal title="Driver added" onClose={() => setCreated(null)}>
-          <p className="mb-3 text-sm text-slate-300">Share this sign-in now. The password won't be shown again.</p>
+          <p className="mb-3 text-sm text-ink-2">Share this sign-in now. The password won't be shown again.</p>
           <div className="space-y-1 rounded-lg border border-line bg-base p-3 text-sm select-all"><p>{created.email}</p><p className="font-semibold">{created.password}</p></div>
         </Modal>
       )}
       {removing && (
         <Modal title={`Delete ${short(removing.user?.name)}?`} onClose={() => setRemoving(null)}>
-          <p className="mb-5 text-sm text-slate-300">Their sign-in and trips are deleted too.</p>
+          <p className="mb-5 text-sm text-ink-2">Their sign-in and trips are deleted too.</p>
           <div className="flex justify-end gap-2"><Button onClick={() => setRemoving(null)}>Cancel</Button><Button kind="danger" busy={busy} onClick={remove}>Delete</Button></div>
         </Modal>
       )}

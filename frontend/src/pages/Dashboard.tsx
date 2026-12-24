@@ -4,7 +4,7 @@ import { Bar as ChartBar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip,
 import api from '../services/api';
 import { useLive } from '../lib/live';
 import { label, TONES } from '../lib/format';
-import { FleetBoard } from '../components/FleetBoard';
+import { byUrgency, FleetBoard, Spotlight } from '../components/FleetBoard';
 import { Badge, Card, Empty, Page, Stat } from '../components/ui';
 
 interface Kpis { totalVehicles: number; activeMissions: number; openIncidents: number; avgHealthScore: number }
@@ -29,27 +29,30 @@ const Dashboard = () => {
     return () => clearInterval(t);
   }, []);
 
-  const fleet = Object.values(telemetry).sort((a, b) => a.plateNumber.localeCompare(b.plateNumber));
+  const fleet = byUrgency(Object.values(telemetry), safety);
   const moving = fleet.filter((t) => t.status === 'RUNNING').length;
   const total = days.reduce((n, d) => n + d.warning + d.critical, 0);
 
   return (
     <Page title="Overview">
-      <div className="stats grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-white/10 lg:grid-cols-4">
-        <Stat label="Driving now" value={moving} unit={kpis ? `of ${kpis.totalVehicles}` : undefined} />
-        <Stat label="Active trips" value={kpis?.activeMissions ?? '—'} />
-        <Stat label="Open incidents" value={kpis?.openIncidents ?? '—'} tone={kpis?.openIncidents ? 'bad' : undefined} />
-        <Stat label="Fleet health" value={kpis?.avgHealthScore ?? '—'} unit="%" />
+      <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
+        {fleet[0] && <Spotlight t={fleet[0]} s={safety[fleet[0].vehicleId]} />}
+        <div className="grid grid-cols-2 gap-4">
+          <Stat label="Driving now" value={moving} unit={kpis ? `of ${kpis.totalVehicles}` : undefined} />
+          <Stat label="Active trips" value={kpis?.activeMissions ?? '—'} />
+          <Stat label="Open incidents" value={kpis?.openIncidents ?? '—'} tone={kpis?.openIncidents ? 'bad' : undefined} />
+          <Stat label="Fleet health" value={kpis?.avgHealthScore ?? '—'} unit="%" />
+        </div>
       </div>
       <FleetBoard fleet={fleet} safety={safety} />
       <div className="grid gap-4 xl:grid-cols-5">
-        <Card title="Latest open" className="xl:col-span-2" aside={<Link to="/incidents" className="text-sm text-slate-400 hover:text-white">View all</Link>}>
+        <Card title="Latest open" className="xl:col-span-2" aside={<Link to="/incidents" className="text-sm text-muted hover:text-ink">View all</Link>}>
           {open.length === 0 ? <Empty>None open</Empty> : (
             <ul className="divide-y divide-line">
               {open.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0"><p className="truncate font-medium">{label(i.eventType)}</p><p className="text-sm text-slate-400">{i.vehicle?.plateNumber}</p></div>
-                  <div className="text-right"><Badge tone={TONES[i.severity]}>{label(i.severity)}</Badge><p className="mt-1 text-xs text-slate-400">{new Date(i.createdAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p></div>
+                  <div className="min-w-0"><p className="truncate font-medium">{label(i.eventType)}</p><p className="text-sm text-muted">{i.vehicle?.plateNumber}</p></div>
+                  <div className="text-right"><Badge tone={TONES[i.severity]}>{label(i.severity)}</Badge><p className="mt-1 text-xs text-muted">{new Date(i.createdAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p></div>
                 </li>
               ))}
             </ul>
@@ -59,9 +62,9 @@ const Dashboard = () => {
           title="Incidents, 7 days"
           className="xl:col-span-3"
           aside={
-            <div className="flex gap-3 text-xs text-slate-300">
+            <div className="flex gap-3 text-xs text-ink-2">
               <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-bad" />Critical</span>
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-warn" />Warning</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-marigold" />Warning</span>
             </div>
           }
         >
@@ -69,16 +72,16 @@ const Dashboard = () => {
             <div className="h-60" role="img" aria-label={`${total} incidents in 7 days`}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={days} barCategoryGap="45%" margin={{ left: -28, top: 4 }}>
-                  <CartesianGrid vertical={false} stroke="rgb(255 255 255 / 0.07)" />
-                  <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString(undefined, { weekday: 'short' })} tick={{ fill: '#a0a398', fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fill: '#a0a398', fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <CartesianGrid vertical={false} stroke="rgb(18 41 58 / 0.1)" />
+                  <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString(undefined, { weekday: 'short' })} tick={{ fill: '#586c7a', fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fill: '#586c7a', fontSize: 12 }} axisLine={false} tickLine={false} />
                   <Tooltip
-                    cursor={{ fill: 'rgb(255 255 255 / 0.04)' }}
+                    cursor={{ fill: 'rgb(18 41 58 / 0.05)' }}
                     labelFormatter={(d) => new Date(String(d)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
                     contentStyle={{ background: 'var(--color-raised)', border: '1px solid var(--color-line)', borderRadius: 8, fontSize: 13 }}
-                    itemStyle={{ color: '#f4f5ef' }}
+                    itemStyle={{ color: '#12293a' }}
                   />
-                  <ChartBar dataKey="warning" name="Warning" stackId="a" fill="var(--color-warn)" stroke="var(--color-surface)" strokeWidth={2} barSize={22} />
+                  <ChartBar dataKey="warning" name="Warning" stackId="a" fill="var(--color-marigold)" stroke="var(--color-surface)" strokeWidth={2} barSize={22} />
                   <ChartBar dataKey="critical" name="Critical" stackId="a" fill="var(--color-bad)" stroke="var(--color-surface)" strokeWidth={2} radius={[4, 4, 0, 0]} barSize={22} />
                 </BarChart>
               </ResponsiveContainer>
