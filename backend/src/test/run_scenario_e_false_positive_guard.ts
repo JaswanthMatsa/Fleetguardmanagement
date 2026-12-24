@@ -138,7 +138,7 @@ async function runScenarioEVerification() {
     vehicle = await prisma.vehicle.create({
       data: {
         id: 'scenario-e-verification-vehicle',
-        plateNumber: 'SCENARIO-E-01',
+        plateNumber: 'TS-09-UB-7346',
         model: 'Scania R500 Commercial Long-Haul',
         manufacturer: 'Scania',
         status: 'ACTIVE'

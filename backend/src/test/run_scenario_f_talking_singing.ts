@@ -161,7 +161,7 @@ export async function runScenarioFVerification() {
     vehicle = await prisma.vehicle.create({
       data: {
         id: 'scenario-f-verification-vehicle',
-        plateNumber: 'SCENARIO-F-01',
+        plateNumber: 'GJ-01-KT-2815',
         model: 'MAN TGX Long-Haul Fleet Pilot',
         manufacturer: 'MAN Truck & Bus',
         status: 'ACTIVE'
