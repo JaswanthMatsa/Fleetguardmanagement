@@ -53,7 +53,7 @@ const Cab = () => {
         <select aria-label="Language" value={lang} onChange={(e) => { saveLang(e.target.value); setLang(getLang()); }} className="h-12 rounded-lg border border-current/20 bg-transparent px-2 [&_option]:text-black">
           {LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
         </select>
-        <Button className="!h-12 !w-12 shrink-0 [&_svg]:!size-6 !text-inherit" aria-pressed={sound} aria-label="Alert sound" title="Alert sound" icon={sound ? <Volume2 /> : <VolumeX />} onClick={() => { unlock(); setSound(!sound); }} />
+        <Button className="!h-12 !w-12 shrink-0 [&_svg]:!size-6 !border-current/20 !bg-transparent !text-inherit" aria-pressed={sound} aria-label="Alert sound" title="Alert sound" icon={sound ? <Volume2 /> : <VolumeX />} onClick={() => { unlock(); setSound(!sound); }} />
         </div>
       </div>
       <div className="text-center">
