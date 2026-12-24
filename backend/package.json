@@ -16,7 +16,8 @@
     "test:scenario_f": "ts-node src/test/run_scenario_f_talking_singing.ts",
     "test:mar_sensitivity": "ts-node src/test/mar_sensitivity_analysis.ts",
     "benchmark:latency": "ts-node src/test/benchmark_safety_cycle_latency.ts",
-    "test:all": "ts-node src/test/run_all_suites_ordered.ts"
+    "test:all": "ts-node src/test/run_all_suites_ordered.ts",
+    "test:access": "ts-node src/test/access.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",
@@ -26,6 +27,7 @@
     "dotenv": "^16.3.1",
     "express": "^4.18.2",
     "jsonwebtoken": "^9.0.2",
+    "mqtt": "^5.18.1",
     "socket.io": "^4.8.3",
     "unzipper": "^0.12.5",
     "zod": "^3.22.4"

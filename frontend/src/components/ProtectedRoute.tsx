@@ -1,22 +1,12 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { homeFor } from '../lib/roles';
 
-export const ProtectedRoute = ({ children, allowedRoles }: { children: ReactNode, allowedRoles?: string[] }) => {
-  const { user, loading } = useAuth();
+export const ProtectedRoute = ({ children, roles }: { children: ReactNode; roles?: string[] }) => {
+  const { user } = useAuth();
   const location = useLocation();
-
-  if (loading) {
-    return <div className="flex h-screen items-center justify-center bg-background text-foreground">Loading FleetGuard AI...</div>;
-  }
-
-  if (!user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <div className="flex h-screen items-center justify-center bg-background text-foreground">Access Denied</div>;
-  }
-
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
+  if (roles && !roles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
   return <>{children}</>;
 };

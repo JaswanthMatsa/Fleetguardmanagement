@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { staffOnly } from '../middleware/rbac.middleware';
 import { PrismaClient } from '@prisma/client';
 import { emitSafetyAlert, SafetyAlertPayload } from '../socket/telemetry.socket';
 
@@ -228,13 +229,14 @@ const exportSafetyEventsCsv = async (_req: Request, res: Response) => {
 };
 
 // Mount both URL paths for maximum compatibility with ADAS worker and frontend
-router.get('/', getSafetyEvents);
-router.get('/events', getSafetyEvents);
-router.get('/export', exportSafetyEventsCsv);
-router.get('/events/export', exportSafetyEventsCsv);
+router.get('/', staffOnly, getSafetyEvents);
+router.get('/events', staffOnly, getSafetyEvents);
+router.get('/export', staffOnly, exportSafetyEventsCsv);
+router.get('/events/export', staffOnly, exportSafetyEventsCsv);
 router.post('/', recordSafetyEvent);
 router.post('/events', recordSafetyEvent);
-router.patch('/:id', updateSafetyEvent);
-router.patch('/events/:id', updateSafetyEvent);
+router.post('/safety', recordSafetyEvent); // documented device path: /api/events/safety
+router.patch('/:id', staffOnly, updateSafetyEvent);
+router.patch('/events/:id', staffOnly, updateSafetyEvent);
 
 export default router;

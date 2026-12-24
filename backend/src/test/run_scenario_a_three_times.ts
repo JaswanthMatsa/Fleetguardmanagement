@@ -1,4 +1,6 @@
 import http from 'http';
+import jwt from 'jsonwebtoken';
+import { ENV } from '../config/env';
 import { PrismaClient } from '@prisma/client';
 import { ForecastEngine } from '../services/forecast.engine';
 import { WorkloadGateService } from '../services/workload-gate.service';
@@ -17,6 +19,7 @@ async function pauseBackgroundSimulation(vehicleId: string): Promise<void> {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt.sign({ id: 'test', role: 'ADMIN' }, ENV.JWT_SECRET, { expiresIn: '1m' })}`,
         'Content-Length': Buffer.byteLength(postData)
       }
     }, () => resolve());

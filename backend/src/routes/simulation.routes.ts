@@ -378,7 +378,8 @@ router.post('/run', async (req: Request, res: Response) => {
         featureContributions = Array.isArray(mlResp.data.feature_contributions)
           ? mlResp.data.feature_contributions
           : [];
-        mlSource = 'fastapi_ml';
+        // The service answers with its formula until ml/src/train.py has been run.
+        mlSource = mlResp.data.source === 'model' ? 'fastapi_ml' : 'heuristic_fallback';
       }
     } catch {
       const fatigue = Math.min(1.0, Math.max(0.0, (0.26 - numEar) / 0.14));

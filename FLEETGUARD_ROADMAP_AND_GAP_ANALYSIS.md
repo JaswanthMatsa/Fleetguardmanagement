@@ -2,6 +2,9 @@
 
 This document outlines the current implementation status, architectural gaps, and remaining work items required to bring **FleetGuard AI** from its current prototype/simulation stage to a complete, production-grade commercial fleet safety platform.
 
+> **Update 2026-12-24.** Done: camera worker, ML link, PostgreSQL + Docker packaging, HTTP/MQTT telemetry ingestion, alert dispatch (webhook, SMS, email), incident workflow, CSV export, driver cab screen, role-based access.
+> Open: training on real datasets, geofencing, self-hosted OSRM, PDF reports. The sections below are the original analysis.
+
 ---
 
 ## 1. Executive Summary & Architecture Gap

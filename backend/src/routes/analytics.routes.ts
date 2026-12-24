@@ -35,8 +35,7 @@ router.get('/kpis', async (_req: Request, res: Response) => {
       incidentsToday,
       criticalIncidents,
       avgHealthScore,
-      averageHeadroomIndex: 0.82,
-      preventedAccidentsEst: 14
+      openIncidents: await prisma.driverSafetyEvent.count({ where: { status: 'OPEN' } })
     });
   } catch (error: any) {
     console.error('Fetch KPIs error:', error);
@@ -64,19 +63,30 @@ router.get('/drivers', async (_req: Request, res: Response) => {
   }
 });
 
-// GET /api/analytics/trend
-router.get('/trend', async (_req: Request, res: Response) => {
+// GET /api/analytics/trend?days=7 — recorded incidents per day
+router.get('/trend', async (req: Request, res: Response) => {
   try {
-    // Generate realistic 24-hour safety and headroom trendline
-    const hours = ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00'];
-    const trend = hours.map((h, i) => ({
-      time: h,
-      avgHeadroom: parseFloat((0.88 - (i % 3) * 0.08 + Math.random() * 0.04).toFixed(2)),
-      fleetRiskPct: parseFloat((12 + (i % 4) * 8 + Math.random() * 5).toFixed(1)),
-      incidents: i === 1 || i === 7 ? 2 : 0
-    }));
+    const days = Math.min(30, Math.max(1, parseInt(String(req.query.days ?? 7), 10) || 7));
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (days - 1));
+    const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
-    return res.status(200).json(trend);
+    const buckets = Array.from({ length: days }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return { key: key(d), date: d.toISOString(), warning: 0, critical: 0 };
+    });
+    const byKey = new Map(buckets.map((b) => [b.key, b]));
+    const events = await prisma.driverSafetyEvent.findMany({
+      where: { createdAt: { gte: start }, severity: { in: ['WARNING', 'CRITICAL'] } },
+      select: { createdAt: true, severity: true }
+    });
+    for (const ev of events) {
+      const bucket = byKey.get(key(ev.createdAt));
+      if (bucket) bucket[ev.severity === 'CRITICAL' ? 'critical' : 'warning']++;
+    }
+    return res.status(200).json(buckets.map(({ key: _key, ...rest }) => rest));
   } catch (error: any) {
     return res.status(500).json({ error: 'Failed to fetch trend data' });
   }

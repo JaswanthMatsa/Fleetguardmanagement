@@ -12,44 +12,31 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import roc_auc_score, accuracy_score
 import joblib
 
+from predict import RiskPredictor
+
 MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
 MODEL_FILE = os.path.join(MODEL_DIR, "risk_model.pkl")
 
-def generate_synthetic_telematics_data(n_samples=5000, random_state=42):
+def generate_synthetic_telematics_data(n_samples=20000, random_state=42):
     np.random.seed(random_state)
     
-    speed = np.random.uniform(0, 110, n_samples)
-    ear = np.random.beta(5, 2, n_samples) * 0.35 + 0.05  # Beta distribution around 0.28-0.34
-    mar = np.random.beta(2, 5, n_samples) * 0.6 + 0.1   # Yawn indicator
-    steer_rate = np.random.exponential(5.0, n_samples)  # Hard steering spikes
-    lat_accel = np.abs(np.random.normal(0.05, 0.08, n_samples))
-    session_hours = np.random.uniform(0.1, 10.0, n_samples)
+    speed = np.random.uniform(0, 120, n_samples)
+    ear = np.random.uniform(0.05, 0.40, n_samples)  # closed to wide open, evenly covered
+    mar = np.random.uniform(0.10, 0.80, n_samples)
+    steer_rate = np.random.uniform(0, 50, n_samples)
+    lat_accel = np.random.uniform(0, 0.6, n_samples)
+    session_hours = np.random.uniform(0.1, 12.0, n_samples)
     engine_temp = np.random.normal(90, 5, n_samples)
     hour_of_day = np.random.randint(0, 24, n_samples)
     cumulative_strain = np.random.poisson(2, n_samples)
 
-    # Compute ground truth risk probability score
-    # High risk correlates with: low EAR (fatigue), high speed, high steer rate, night hours (0-5), long sessions
-    night_factor = np.where((hour_of_day >= 23) | (hour_of_day <= 5), 0.25, 0.0)
-    fatigue_factor = np.maximum(0, (0.24 - ear) * 3.5)
-    yawn_factor = np.maximum(0, (mar - 0.45) * 1.5)
-    speed_strain = (speed / 100.0) * 0.2
-    maneuver_factor = (steer_rate / 30.0) * 0.15 + (lat_accel / 0.4) * 0.1
-    duration_factor = (session_hours / 8.0) * 0.2
-
-    latent_risk = (
-        0.35 * fatigue_factor +
-        0.15 * yawn_factor +
-        0.18 * speed_strain +
-        0.14 * maneuver_factor +
-        0.10 * duration_factor +
-        0.08 * night_factor +
-        0.05 * (cumulative_strain * 0.03) +
-        np.random.normal(0, 0.04, n_samples)
-    )
-
-    latent_risk = np.clip(latent_risk, 0.0, 1.0)
-    risk_label = (latent_risk >= 0.45).astype(int)
+    # Synthetic ground truth: draw each label from the calibrated risk formula, so the model learns
+    # a probability. This is NOT real driving data; replace it once YawDD / UTA-RLDD / DMD are available.
+    risk = np.array([
+        RiskPredictor.heuristic_proba(*row)
+        for row in zip(speed, ear, mar, steer_rate, lat_accel, session_hours, hour_of_day, cumulative_strain)
+    ])
+    risk_label = np.random.binomial(1, np.clip(risk, 0.01, 0.99))
 
     df = pd.DataFrame({
         "speed": speed,
@@ -81,11 +68,11 @@ def train_and_save():
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
 
-    print("Training GradientBoosting & RandomForest Ensemble...")
+    print("Training GradientBoosting...")
     model = GradientBoostingClassifier(
         n_estimators=120,
         learning_rate=0.08,
-        max_depth=4,
+        max_depth=3,
         random_state=42
     )
     model.fit(X_train, y_train)

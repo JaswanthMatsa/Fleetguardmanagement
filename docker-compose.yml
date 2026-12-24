@@ -1,18 +1,58 @@
-version: '3.8'
-
+# Usage: JWT_SECRET=... docker compose up --build   → http://localhost:8080
+# The camera worker needs the webcam, so run it on the host: python run_edge_worker.py
 services:
   db:
-    image: postgres:15-alpine
-    container_name: fleetguard_db
-    restart: always
+    image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
       POSTGRES_DB: fleetguard
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fleetguard"]
+      interval: 3s
+      retries: 20
+
+  ml:
+    build: ./ml
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@db:5432/fleetguard?schema=public
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      FRONTEND_URL: ${APP_ORIGIN:-http://localhost:8080}
+      ML_SERVICE_URL: http://ml:5001
+      ADAS_SERVICE_URL: ${ADAS_SERVICE_URL_DOCKER:-http://host.docker.internal:5050}
+      ADAS_EDGE_TOKEN: ${ADAS_EDGE_TOKEN:-}
+      MQTT_URL: ${MQTT_URL:-}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      ALERT_SMS_TO: ${ALERT_SMS_TO:-}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
 
 volumes:
   postgres_data:

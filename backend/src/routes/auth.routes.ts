@@ -4,6 +4,9 @@ import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
 import { ENV } from '../config/env';
 import { authenticateJwt, AuthRequest } from '../middleware/auth.middleware';
+import { adminOnly } from '../middleware/rbac.middleware';
+
+const ROLES = ['ADMIN', 'FLEET_MANAGER', 'MAINTENANCE_MANAGER', 'DRIVER'];
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -59,12 +62,16 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/register
-router.post('/register', async (req: Request, res: Response) => {
+router.post('/register', authenticateJwt, adminOnly, async (req: Request, res: Response) => {
   try {
     const { email, password, name, role } = req.body;
 
     if (!email || !password || !name) {
       return res.status(400).json({ error: 'Name, email, and password are required' });
+    }
+
+    if (role && !ROLES.includes(role)) {
+      return res.status(400).json({ error: `Role must be one of ${ROLES.join(', ')}` });
     }
 
     const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase().trim() } });

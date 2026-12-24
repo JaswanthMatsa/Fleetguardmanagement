@@ -38,6 +38,7 @@ export class AdasProxyService {
         camera_active: false,
         current_stage: 0,
         stage_label: 'OFFLINE / DISCONNECTED',
+        edge_worker_status: 'offline',
         ear: 0.0,
         fps: 0.0,
         face_detected: false,
@@ -48,9 +49,9 @@ export class AdasProxyService {
     }
   }
 
-  public static async toggleCamera() {
+  public static async toggleCamera(enabled?: boolean) {
     return this.requestWithRetry(() =>
-      axios.post(`${this.baseUrl}/toggle_camera`, {}, { timeout: 2500 })
+      axios.post(`${this.baseUrl}/toggle_camera`, enabled === undefined ? {} : { enabled }, { timeout: 2500 })
     );
   }
 
@@ -58,5 +59,13 @@ export class AdasProxyService {
     return this.requestWithRetry(() =>
       axios.post(`${this.baseUrl}/inject_drowsiness`, { duration: durationSeconds }, { timeout: 2500 })
     );
+  }
+
+  public static async resetDrowsiness() {
+    return this.requestWithRetry(() => axios.post(`${this.baseUrl}/reset_drowsiness`, {}, { timeout: 2500 }));
+  }
+
+  public static async updateConfig(config: { ear_threshold: number; closure_warning_sec: number }) {
+    return this.requestWithRetry(() => axios.post(`${this.baseUrl}/config`, config, { timeout: 2500 }));
   }
 }

@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { adminOnly, staffOnly, staffOrMaintenance } from '../middleware/rbac.middleware';
 import { PrismaClient } from '@prisma/client';
 import { TelemetrySimulator } from '../services/telemetry.simulator';
 
@@ -6,7 +7,7 @@ const router = Router();
 const prisma = new PrismaClient();
 
 // GET /api/vehicles
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', staffOrMaintenance, async (req: Request, res: Response) => {
   try {
     const { status } = req.query;
     const where: any = {};
@@ -58,7 +59,7 @@ router.get('/', async (req: Request, res: Response) => {
 });
 
 // GET /api/vehicles/:id
-router.get('/:id', async (req: Request, res: Response) => {
+router.get('/:id', staffOrMaintenance, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const vehicle = await prisma.vehicle.findUnique({
@@ -95,7 +96,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 });
 
 // POST /api/vehicles
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', staffOnly, async (req: Request, res: Response) => {
   try {
     const { plateNumber, model, manufacturer, healthScore, fuelLevel, driverId, status } = req.body;
 
@@ -123,7 +124,7 @@ router.post('/', async (req: Request, res: Response) => {
 });
 
 // PATCH /api/vehicles/:id
-router.patch('/:id', async (req: Request, res: Response) => {
+router.patch('/:id', staffOrMaintenance, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { status, healthScore, fuelLevel, driverId, model, manufacturer } = req.body;
@@ -148,9 +149,12 @@ router.patch('/:id', async (req: Request, res: Response) => {
 });
 
 // DELETE /api/vehicles/:id
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', adminOnly, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    if (!(await prisma.vehicle.findUnique({ where: { id } }))) {
+      return res.status(404).json({ error: 'Vehicle not found' });
+    }
 
     // Remove dependent records if any exist without cascade
     await prisma.safetyState.deleteMany({ where: { vehicleId: id } }).catch(() => {});

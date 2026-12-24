@@ -43,6 +43,7 @@ class RiskPredictor:
         hour_of_day = int(input_data.get("hour_of_day", 14))
         cumulative_strain = int(input_data.get("cumulative_strain", 0))
 
+        source = "formula"
         proba = None
         if self.model is not None:
             try:
@@ -59,11 +60,12 @@ class RiskPredictor:
                     "cumulative_strain": cumulative_strain
                 }])
                 proba = float(self.model.predict_proba(df)[0][1])
+                source = "model"
             except Exception:
                 proba = None
 
         if proba is None:
-            proba = self._heuristic_proba(speed, ear, mar, steer_rate, lat_accel, session_hours, hour_of_day, cumulative_strain)
+            proba = self.heuristic_proba(speed, ear, mar, steer_rate, lat_accel, session_hours, hour_of_day, cumulative_strain)
 
         proba = max(0.01, min(0.99, proba))
 
@@ -84,6 +86,7 @@ class RiskPredictor:
         contributions = self.explain(input_data)
 
         return {
+            "source": source,
             "risk_probability": round(proba, 3),
             "risk_score_pct": round(proba * 100, 1),
             "risk_level": risk_level,
@@ -118,7 +121,8 @@ class RiskPredictor:
         contributions.sort(key=lambda item: item["impact"], reverse=True)
         return contributions
 
-    def _heuristic_proba(self, speed, ear, mar, steer_rate, lat_accel, session_hours, hour_of_day, cumulative_strain) -> float:
+    @staticmethod
+    def heuristic_proba(speed, ear, mar, steer_rate, lat_accel, session_hours, hour_of_day, cumulative_strain) -> float:
         fatigue = min(1.0, max(0.0, (0.26 - ear) / 0.14))
         yawn = min(1.0, max(0.0, (mar - 0.35) / 0.30))
         spd = min(1.0, max(0.0, speed / 120.0))

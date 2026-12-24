@@ -1,251 +1,106 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Truck, 
-  Navigation, 
-  ShieldAlert, 
-  Activity, 
-  Sparkles, 
-  TrendingUp
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import axios from 'axios';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer
-} from 'recharts';
+import { Bar as ChartBar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import api from '../services/api';
+import { useLive } from '../lib/live';
+import { label, riskLabel, riskTone, short, TONES } from '../lib/format';
+import { Badge, Bar, Card, Empty, Page, Stat } from '../components/ui';
 
-import CognitiveHeadroomMeter from '../components/CognitiveHeadroomMeter';
-import RiskGauge from '../components/RiskGauge';
-import useSocketTelemetry from '../hooks/useSocketTelemetry';
-import useSafetyState from '../hooks/useSafetyState';
+interface Kpis { totalVehicles: number; activeMissions: number; openIncidents: number; avgHealthScore: number }
+interface Day { date: string; warning: number; critical: number }
 
-export const Dashboard: React.FC = () => {
-  const { telemetry } = useSocketTelemetry();
-  const safetyState = useSafetyState('KA-01-EQ-9821');
-
-  const [kpis, setKpis] = useState({
-    totalVehicles: 2,
-    activeVehicles: 2,
-    activeMissions: 1,
-    incidentsToday: 1,
-    avgHealthScore: 97.5,
-    preventedAccidentsEst: 14
-  });
-
-  const [trendData, setTrendData] = useState<any[]>([
-    { time: '00:00', avgHeadroom: 0.88, fleetRiskPct: 14, incidents: 0 },
-    { time: '03:00', avgHeadroom: 0.82, fleetRiskPct: 22, incidents: 1 },
-    { time: '06:00', avgHeadroom: 0.85, fleetRiskPct: 18, incidents: 0 },
-    { time: '09:00', avgHeadroom: 0.90, fleetRiskPct: 12, incidents: 0 },
-    { time: '12:00', avgHeadroom: 0.86, fleetRiskPct: 15, incidents: 0 },
-    { time: '15:00', avgHeadroom: 0.84, fleetRiskPct: 17, incidents: 0 },
-    { time: '18:00', avgHeadroom: 0.79, fleetRiskPct: 26, incidents: 1 },
-    { time: '21:00', avgHeadroom: 0.81, fleetRiskPct: 20, incidents: 0 }
-  ]);
+const Dashboard = () => {
+  const { telemetry, safety } = useLive();
+  const [kpis, setKpis] = useState<Kpis | null>(null);
+  const [days, setDays] = useState<Day[]>([]);
 
   useEffect(() => {
-    const fetchKPIs = async () => {
-      try {
-        const resp = await axios.get('/api/analytics/kpis');
-        if (resp.data) setKpis(resp.data);
-      } catch {}
-      try {
-        const tResp = await axios.get('/api/analytics/trend');
-        if (tResp.data && Array.isArray(tResp.data)) setTrendData(tResp.data);
-      } catch {}
+    const load = () => {
+      api.get('/analytics/kpis').then((r) => setKpis(r.data)).catch(() => {});
+      api.get('/analytics/trend').then((r) => setDays(r.data)).catch(() => {});
     };
-    fetchKPIs();
+    load();
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
   }, []);
 
+  const fleet = Object.values(telemetry).sort((a, b) => a.plateNumber.localeCompare(b.plateNumber));
+  const moving = fleet.filter((t) => t.status === 'RUNNING').length;
+  const total = days.reduce((n, d) => n + d.warning + d.critical, 0);
+
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto select-none">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-black font-display text-white tracking-tight flex items-center gap-3">
-            Fleet Safety Executive Command
-            <span className="px-2 py-0.5 text-xs font-mono font-bold bg-cyan-950/90 border border-cyan-500/40 text-cyan-300 rounded-lg">
-              LIVE 10Hz TELEMETRY
-            </span>
-          </h1>
-          <p className="text-xs md:text-sm text-slate-400 font-mono mt-1">
-            Autonomous Risk Prevention • Cognitive Headroom & Closed-Loop Telematics
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link
-            to="/tracking"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-mono font-bold transition-all shadow-lg shadow-cyan-600/30 hover:scale-105"
-          >
-            <Navigation className="w-4 h-4" />
-            Launch Live GIS Cockpit
-          </Link>
-          <Link
-            to="/simulator"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-mono font-semibold transition-colors"
-          >
-            <Sparkles className="w-4 h-4 text-purple-400" />
-            Scenario Simulator
-          </Link>
-        </div>
+    <Page title="Overview">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Driving now" value={moving} unit={kpis ? `of ${kpis.totalVehicles}` : undefined} />
+        <Stat label="Active trips" value={kpis?.activeMissions ?? '—'} />
+        <Stat label="Open incidents" value={kpis?.openIncidents ?? '—'} tone={kpis?.openIncidents ? 'bad' : undefined} />
+        <Stat label="Fleet health" value={kpis?.avgHealthScore ?? '—'} unit="%" />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl relative overflow-hidden group hover:border-cyan-500/40 transition-all">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-mono uppercase font-semibold">Fleet Inventory</span>
-            <div className="w-8 h-8 rounded-xl bg-cyan-950/60 border border-cyan-800/60 flex items-center justify-center text-cyan-400">
-              <Truck className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black font-display text-white">{kpis.totalVehicles}</span>
-            <span className="text-xs font-mono text-emerald-400 font-bold">100% Active</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-800/60 flex justify-between text-[11px] font-mono text-slate-400">
-            <span>Volvo FH16 + Tata Prima</span>
-            <span className="text-cyan-400">Connected</span>
-          </div>
-        </div>
+      <div className="grid gap-4 xl:grid-cols-5">
+        <Card title="Fleet" className="xl:col-span-3">
+          {fleet.length === 0 ? <Empty>Waiting for vehicles</Empty> : (
+            <ul className="-mx-2 divide-y divide-line">
+              {fleet.map((t) => {
+                const s = safety[t.vehicleId];
+                const pct = s && Math.round(s.cognitiveHeadroom.cognitiveHeadroomIndex * 100);
+                return (
+                  <li key={t.vehicleId}>
+                    <Link to={`/tracking?v=${encodeURIComponent(t.plateNumber)}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 rounded-lg px-2 py-3 hover:bg-white/[0.03] sm:grid-cols-[1.3fr_5rem_1fr_6.5rem]">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{t.plateNumber}</p>
+                        <p className="truncate text-xs text-slate-400">{short(t.driverName) || 'No driver'}</p>
+                      </div>
+                      <p className="text-right text-sm tabular-nums">{Math.round(t.speed)} <span className="text-xs text-slate-400">km/h</span></p>
+                      <div className="space-y-1.5">
+                        <p className="flex justify-between text-xs"><span className="text-slate-400">Headroom</span><span className="tabular-nums">{pct ?? '—'}{pct !== undefined && '%'}</span></p>
+                        <Bar label="Headroom" value={pct ?? 0} tone={TONES[s?.cognitiveHeadroom.headroomLevel ?? ''] ?? 'mute'} />
+                      </div>
+                      <div className="text-right">
+                        {t.status === 'RUNNING'
+                          ? <Badge tone={riskTone(s?.mlRisk.riskLevel)}>{s ? `${riskLabel(s.mlRisk.riskLevel)} risk` : '—'}</Badge>
+                          : <Badge>{label(t.status)}</Badge>}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
 
-        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl relative overflow-hidden group hover:border-emerald-500/40 transition-all">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-mono uppercase font-semibold">Active Missions</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-950/60 border border-emerald-800/60 flex items-center justify-center text-emerald-400">
-              <Navigation className="w-4 h-4" />
+        <Card
+          title="Incidents, 7 days"
+          className="xl:col-span-2"
+          aside={
+            <div className="flex gap-3 text-xs text-slate-300">
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-bad" />Critical</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-warn" />Warning</span>
             </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black font-display text-white">{kpis.activeMissions}</span>
-            <span className="text-xs font-mono text-cyan-400">BLR → BOM NH-48</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-800/60 flex justify-between text-[11px] font-mono text-slate-400">
-            <span>Live Speed: <span className="text-white font-bold">{telemetry.speed.toFixed(1)} km/h</span></span>
-            <span className="text-emerald-400">In Transit</span>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl relative overflow-hidden group hover:border-amber-500/40 transition-all">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-mono uppercase font-semibold">Hazards Today</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-950/60 border border-amber-800/60 flex items-center justify-center text-amber-400">
-              <ShieldAlert className="w-4 h-4" />
+          }
+        >
+          {total === 0 ? <Empty>None this week</Empty> : (
+            <div className="h-60" role="img" aria-label={`${total} incidents in 7 days`}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={days} barCategoryGap="45%" margin={{ left: -28, top: 4 }}>
+                  <CartesianGrid vertical={false} stroke="rgb(255 255 255 / 0.07)" />
+                  <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString(undefined, { weekday: 'short' })} tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    cursor={{ fill: 'rgb(255 255 255 / 0.04)' }}
+                    labelFormatter={(d) => new Date(String(d)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                    contentStyle={{ background: 'var(--color-raised)', border: '1px solid var(--color-line)', borderRadius: 8, fontSize: 13 }}
+                    itemStyle={{ color: '#f1f5f9' }}
+                  />
+                  <ChartBar dataKey="warning" name="Warning" stackId="a" fill="var(--color-warn)" stroke="var(--color-surface)" strokeWidth={2} barSize={22} />
+                  <ChartBar dataKey="critical" name="Critical" stackId="a" fill="var(--color-bad)" stroke="var(--color-surface)" strokeWidth={2} radius={[4, 4, 0, 0]} barSize={22} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black font-display text-white">{kpis.incidentsToday}</span>
-            <span className="text-xs font-mono text-amber-400">Stage 2 Intercepted</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-800/60 flex justify-between text-[11px] font-mono text-slate-400">
-            <span>Prevented Accidents:</span>
-            <span className="text-emerald-400 font-bold">~{kpis.preventedAccidentsEst} YTD</span>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl relative overflow-hidden group hover:border-purple-500/40 transition-all">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-mono uppercase font-semibold">Fleet Health Score</span>
-            <div className="w-8 h-8 rounded-xl bg-purple-950/60 border border-purple-800/60 flex items-center justify-center text-purple-400">
-              <Activity className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black font-display text-white">{kpis.avgHealthScore}%</span>
-            <span className="text-xs font-mono text-purple-400">Optimal Reliability</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-800/60 flex justify-between text-[11px] font-mono text-slate-400">
-            <span>Telematics Health:</span>
-            <span className="text-emerald-400 font-bold">99.2% Nominal</span>
-          </div>
-        </div>
+          )}
+        </Card>
       </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <CognitiveHeadroomMeter
-          headroomIndex={safetyState.cognitiveHeadroom.cognitiveHeadroomIndex}
-          headroomLevel={safetyState.cognitiveHeadroom.headroomLevel}
-          isSuppressed={safetyState.cognitiveHeadroom.isSuppressed}
-          suppressionReason={safetyState.cognitiveHeadroom.suppressionReason}
-          ear={0.31}
-          mar={0.14}
-          steerRate={1.5}
-          latAccel={0.04}
-          macroMfi={safetyState.cognitiveHeadroom.macroMfi}
-          macroState={safetyState.cognitiveHeadroom.macroState}
-          forecastTargetThreshold={safetyState.cognitiveHeadroom.forecastTargetThreshold}
-          macroAdvisoryEmitted={safetyState.cognitiveHeadroom.macroAdvisoryEmitted}
-        />
-
-        <RiskGauge
-          riskScorePct={safetyState.mlRisk.riskScorePct}
-          riskLevel={safetyState.mlRisk.riskLevel}
-          recommendedAction={safetyState.mlRisk.recommendedAction}
-          featureContributions={safetyState.mlRisk.featureContributions}
-        />
-      </div>
-
-      <div className="p-4 md:p-6 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 className="text-base font-bold font-display text-white flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-cyan-400" />
-              24-Hour Fleet Safety & Cognitive Headroom Trends
-            </h2>
-            <p className="text-xs font-mono text-slate-400">
-              Aggregated temporal index showing $CH_I$ vs. Fleet Risk Probability
-            </p>
-          </div>
-          <div className="flex items-center gap-4 text-xs font-mono">
-            <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-cyan-500" />
-              <span className="text-slate-300">Avg Headroom ($CH_I$)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-purple-500" />
-              <span className="text-slate-300">Fleet Risk %</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="h-64 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={trendData}>
-              <defs>
-                <linearGradient id="headroomGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.0} />
-                </linearGradient>
-                <linearGradient id="riskGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#a855f7" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#a855f7" stopOpacity={0.0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-              <XAxis dataKey="time" stroke="#64748b" textAnchor="end" fontSize={11} fontStyle="monospace" />
-              <YAxis stroke="#64748b" fontSize={11} fontStyle="monospace" />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#0a0f1d',
-                  borderColor: '#334155',
-                  borderRadius: '12px',
-                  color: '#fff',
-                  fontFamily: 'monospace',
-                  fontSize: '12px'
-                }}
-              />
-              <Area type="monotone" dataKey="avgHeadroom" stroke="#06b6d4" strokeWidth={3} fillOpacity={1} fill="url(#headroomGrad)" name="Headroom Index" />
-              <Area type="monotone" dataKey="fleetRiskPct" stroke="#a855f7" strokeWidth={2} fillOpacity={1} fill="url(#riskGrad)" name="Risk %" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </div>
+    </Page>
   );
 };
-
 export default Dashboard;

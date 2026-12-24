@@ -1,4 +1,6 @@
+import crypto from 'crypto';
 import { Router, Request, Response } from 'express';
+import { adminOnly, staffOnly, staffOrMaintenance } from '../middleware/rbac.middleware';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -6,7 +8,7 @@ const router = Router();
 const prisma = new PrismaClient();
 
 // GET /api/drivers
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', staffOrMaintenance, async (_req: Request, res: Response) => {
   try {
     const drivers = await prisma.driver.findMany({
       include: {
@@ -25,7 +27,7 @@ router.get('/', async (_req: Request, res: Response) => {
 });
 
 // POST /api/drivers
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', staffOnly, async (req: Request, res: Response) => {
   try {
     const { name, email, licenseNumber, safetyRating = 95.0, status = 'AVAILABLE' } = req.body;
 
@@ -39,7 +41,9 @@ router.post('/', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'A user with this email address already exists.' });
     }
 
-    const hashedPassword = await bcrypt.hash('pilot123', 10);
+    // Shown once to whoever enrols the driver; only the hash is stored.
+    const tempPassword = crypto.randomBytes(6).toString('base64url');
+    const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
     const user = await prisma.user.create({
       data: {
@@ -64,7 +68,7 @@ router.post('/', async (req: Request, res: Response) => {
       }
     });
 
-    return res.status(201).json(driver);
+    return res.status(201).json({ ...driver, tempPassword });
   } catch (error: any) {
     console.error('Create driver error:', error);
     return res.status(500).json({ error: 'Failed to enroll driver: ' + error.message });
@@ -72,7 +76,7 @@ router.post('/', async (req: Request, res: Response) => {
 });
 
 // DELETE /api/drivers/:id
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', adminOnly, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 

@@ -2,7 +2,7 @@
 
 FleetGuard AI is an end-to-end fleet operations and proactive driver-safety platform combining a React dashboard, a Node.js/Express API, real-time 10 Hz vehicle telemetry, a MediaPipe 478-point Edge ADAS webcam worker, and a FastAPI ML predictive risk microservice. The repository also includes an ML evaluation/calibration workspace (`ml/`) for real-world dataset benchmarking.
 
-> **Project status:** The complete 4-service stack runs locally out of the box: Express API (`5000`), React dashboard (`5173`), live webcam MediaPipe ADAS worker (`5050`), and FastAPI ML risk service (`5001`). Real-world benchmark calibration (`YawDD`, `UTA-RLDD`, `DMD`) and PostgreSQL/Docker production packaging remain part of the next milestone (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
+> **Project status:** The full stack runs locally or with Docker Compose + PostgreSQL. The risk model is trained on **synthetic** data only; training and evaluation on real datasets (`YawDD`, `UTA-RLDD`, `DMD`) is still open (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
 
 ## What it includes
 
@@ -30,14 +30,14 @@ Express + TypeScript API (Port 5000) ◄──► Edge ADAS Worker (OpenCV + Med
 Python ML Research Workspace (ml/): feature extraction, replay, calibration, metrics
 ```
 
-The Prisma schema and `.env.example` use **SQLite** for local development. Docker Compose can start PostgreSQL, but the app is not configured to use it by default.
+Local development uses **SQLite**; the Docker image builds against **PostgreSQL**.
 
 ## Prerequisites
 
 - Node.js 20.19+ or 22.12+ and npm (required by the locked Vite 8 toolchain)
 - Python 3.10–3.14 for the Edge ADAS camera worker, FastAPI ML service, and optional ML research scripts (`opencv-python`, `mediapipe`, `fastapi`, `uvicorn`, `scikit-learn`, `pandas`, `numpy`, `joblib`, `pydantic`)
 - A webcam (optional; the Edge ADAS worker falls back to a simulated driver stream if no physical camera is free)
-- Docker Desktop only if you specifically want the PostgreSQL service in `docker-compose.yml`
+- Docker, only for the Compose deployment
 - A MapTiler API key is optional; OpenStreetMap tiles work out of the box
 
 ## Quick start
@@ -91,7 +91,7 @@ npm ci
 npm run dev
 ```
 
-In `frontend/.env`, set `VITE_ADAS_URL=http://localhost:5050` so the dashboard connects directly to the live Edge ADAS stream (`VITE_BACKEND_URL=http://localhost:5000` is preconfigured). Vite listens on `http://localhost:5173`.
+The camera stream is reached through the backend, so no camera URL is needed here. Vite listens on `http://localhost:5173`.
 
 ### 4. Run the Edge ADAS Camera Worker (Port `5050`)
 
@@ -112,6 +112,8 @@ From the repository root:
 & "$env:LOCALAPPDATA\Python\bin\python.exe" ml\src\app.py
 ```
 
+Run `python ml/src/train.py` once first to create `ml/models/risk_model.pkl`; until then the service scores with a formula.
+
 Serves `/predict`, `/explain`, and `/health` on `http://localhost:5001`. If not running, the backend automatically uses its calibrated built-in heuristic fallback.
 
 ## Common commands
@@ -124,7 +126,8 @@ Serves `/predict`, `/explain`, and `/health` on `http://localhost:5001`. If not 
 | `npm run build` | Compile TypeScript to `dist/` |
 | `npm start` | Run the compiled server |
 | `npm run seed` | Seed initial demo data |
-| `npm run test:all` | Run the ordered backend scenario suite |
+| `npm run test:all` | Run the ordered backend scenario suite (clears forecast logs of the test vehicles; use a disposable `DATABASE_URL`) |
+| `npm run test:access` | Check roles, ingest validation, and alert dispatch |
 | `npm run benchmark:latency` | Run the safety-cycle latency benchmark |
 
 Additional scenario commands are listed in `backend/package.json`.
@@ -165,6 +168,8 @@ The Express server mounts these route groups:
 | `/api/adas` | ADAS status, camera controls, stream, and simulation hooks |
 | `/api/risk` | Risk evaluation and latest predictions |
 | `/api/analytics` | Fleet KPI and trend summaries |
+| `/api/telemetry/ingest` | Real GPS / OBD-II / CAN readings (device token or staff) |
+| `/api/notifications` | Alert channel status and test send |
 | `/api/simulation` | Scenario runner, route calc, `time-scale`, and `ingest-gps` |
 
 **Edge ADAS Worker (`localhost:5050`):** `/status`, `/video_feed`, `/toggle_camera`, `/inject_drowsiness`, `/reset_drowsiness`, `/config`.  
@@ -172,12 +177,46 @@ The Express server mounts these route groups:
 
 Real-time telemetry is served over Socket.IO from the backend server. See `backend/src/routes/` and `backend/src/socket/` for endpoint and event details.
 
+## Docker
+
+```bash
+JWT_SECRET=<long random value> docker compose up --build
+```
+
+Open `http://localhost:8080`. To load demo data into the empty database:
+
+```bash
+docker compose exec -e ALLOW_DEMO_RESET=true backend node dist/prisma/seed.js
+```
+
+The camera worker needs the webcam, so run it on the host (`python run_edge_worker.py`).
+
+## Roles
+
+| Role | Access |
+| --- | --- |
+| Admin | Everything, including deletes, accounts and calibration |
+| Fleet manager | Operations, without deletes, accounts or calibration |
+| Maintenance manager | Vehicles and drivers |
+| Driver | Cab screen and own trips |
+
+## Devices and alerts
+
+Set `ADAS_EDGE_TOKEN`, then send readings over HTTP:
+
+```bash
+curl -X POST http://localhost:5000/api/telemetry/ingest -H "Authorization: Bearer $ADAS_EDGE_TOKEN" -H "Content-Type: application/json" -d '{"vehicleId":"KA-01-EQ-9821","lat":12.97,"lng":77.59,"speed":62,"rpm":1700,"fuel":71}'
+```
+
+Or set `MQTT_URL` and publish the same JSON to `fleet/<plate>/telemetry`. A vehicle with live readings pauses its simulation for 15 seconds after each one.
+
+Stage 3 events, or headroom at or below 0.30, go to a webhook, Twilio SMS or SendGrid email, at most once per vehicle every 5 minutes. See `.env.example`.
+
 ## Database notes
 
 - The Prisma schema is at `backend/prisma/schema.prisma` and currently uses SQLite.
 - `npx prisma db push` creates or updates the local schema; `npm run seed` loads demo records.
 - `npm run seed` refuses to overwrite an already populated database unless `ALLOW_DEMO_RESET=true` is explicitly set. Use that override only for a disposable local database.
-- `docker compose up -d db` starts a PostgreSQL 15 container, but switching the app to PostgreSQL also requires changing the Prisma datasource and the database URL. Starting the container alone does not switch the application database.
 - Local database files are intended for development; back them up before deleting or resetting them.
 
 ## Repository layout
@@ -186,7 +225,7 @@ Real-time telemetry is served over Socket.IO from the backend server. See `backe
 backend/               Express API, Prisma schema, safety engines, and scenario tests
 frontend/              React dashboard, live map cockpit, simulator, and incident audit UI
 ml/                    FastAPI ML service (app.py), MediaPipe Edge ADAS worker (edge_worker.py), models/, and research scripts
-e2e-tests/             End-to-end test tooling
+e2e-tests/             Browser smoke test (`npm test`); the other scripts there target older UIs
 run_edge_worker.py     Launcher for the Port 5050 Edge ADAS webcam worker
 *.md / *.pdf           Project documentation, roadmap, implementation report, and research specs
 ```
@@ -199,6 +238,7 @@ After running the seed command, use one of these local demo accounts:
 | --- | --- | --- |
 | Admin | `admin@fleetguard.ai` | `admin123` |
 | Fleet manager | `manager@fleetguard.ai` | `manager123` |
+| Driver | `rajesh.kumar@fleetguard.ai` | `driver123` |
 
 These are development-only credentials; change or remove them before any shared deployment.
 

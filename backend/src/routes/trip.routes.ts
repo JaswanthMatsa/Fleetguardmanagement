@@ -1,15 +1,21 @@
 import { Router, Request, Response } from 'express';
+import { requireRole, staffOnly, STAFF } from '../middleware/rbac.middleware';
 import { PrismaClient } from '@prisma/client';
 import { OSRMService } from '../services/osrm.service';
+import { AuthRequest } from '../middleware/auth.middleware';
 
 const router = Router();
 const prisma = new PrismaClient();
 
+// Drivers only ever see their own trips.
+const tripScope = (req: AuthRequest) => (req.user?.role === 'DRIVER' ? { driver: { userId: req.user.id } } : {});
+const tripReaders = requireRole(...STAFF, 'DRIVER');
+
 // GET /api/trips
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', tripReaders, async (req: AuthRequest, res: Response) => {
   try {
     const { status } = req.query;
-    const where: any = {};
+    const where: any = tripScope(req);
     if (status && typeof status === 'string') {
       where.status = status;
     }
@@ -38,10 +44,11 @@ router.get('/', async (req: Request, res: Response) => {
 });
 
 // GET /api/trips/active
-router.get('/active', async (req: Request, res: Response) => {
+router.get('/active', tripReaders, async (req: AuthRequest, res: Response) => {
   try {
     const activeTrip = await prisma.trip.findFirst({
-      where: { status: 'IN_PROGRESS' },
+      where: { status: 'IN_PROGRESS', ...tripScope(req) },
+      orderBy: { startedAt: 'desc' },
       include: {
         vehicle: true,
         driver: {
@@ -77,11 +84,11 @@ router.get('/active', async (req: Request, res: Response) => {
 });
 
 // GET /api/trips/:id
-router.get('/:id', async (req: Request, res: Response) => {
+router.get('/:id', tripReaders, async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const trip = await prisma.trip.findUnique({
-      where: { id },
+    const trip = await prisma.trip.findFirst({
+      where: { id, ...tripScope(req) },
       include: {
         vehicle: true,
         driver: {
@@ -120,7 +127,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 });
 
 // POST /api/trips
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', staffOnly, async (req: Request, res: Response) => {
   try {
     const {
       vehicleId,
@@ -170,7 +177,7 @@ router.post('/', async (req: Request, res: Response) => {
 });
 
 // PATCH /api/trips/:id/status
-router.patch('/:id/status', async (req: Request, res: Response) => {
+router.patch('/:id/status', staffOnly, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { status } = req.body;

@@ -1,0 +1,145 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import { io, type Socket } from 'socket.io-client';
+import { signOut } from '../services/api';
+
+export interface Telemetry {
+  vehicleId: string;
+  plateNumber: string;
+  tripId?: string;
+  driverName?: string;
+  originName?: string;
+  destinationName?: string;
+  status?: 'RUNNING' | 'PAUSED' | 'IDLE' | 'COMPLETED';
+  latitude: number;
+  longitude: number;
+  speed: number;
+  rpm: number;
+  engineTemp: number;
+  fuelLevel: number;
+  batteryVoltage: number;
+  heading: number;
+  timestamp: string;
+  tripProgressPct: number;
+}
+
+export interface Alert {
+  vehicleId?: string;
+  eventType: string;
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  stage: number;
+  timestamp: string;
+}
+
+export interface Headroom {
+  cognitiveHeadroomIndex: number;
+  headroomLevel: 'OPTIMAL' | 'MODERATE' | 'LOW' | 'CRITICAL_STRAIN';
+  rawStage: number;
+  isSuppressed: boolean;
+  recommendedIntervention: string;
+  safetyVectorBreakdown?: {
+    ocularStrain: number;
+    oralStrain: number;
+    steeringStrain: number;
+    lateralKinematicStrain: number;
+  };
+  predicted_seconds_to_critical?: number | null;
+  forecast_active?: boolean;
+  forecast_tier?: string;
+  forecast_delayed?: boolean;
+  recent_ch_i_history?: { timestamp: number; chI: number }[];
+  macroMfi?: number;
+  macroState?: string;
+  forecastTargetThreshold?: number;
+}
+
+export interface Factor {
+  factor: string;
+  impact: number;
+}
+
+export interface Safety {
+  vehicleId: string;
+  cognitiveHeadroom: Headroom;
+  recoveryState: { requiredRecoveryWindowSec: number; observedAttentiveSec: number; isRecovered: boolean; activeStage: number };
+  mlRisk: { riskScorePct: number; riskLevel: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL'; featureContributions: Factor[] };
+}
+
+interface State {
+  connected: boolean;
+  telemetry: Record<string, Telemetry>; // by vehicle id
+  safety: Record<string, Safety>;
+  alert: Alert | null;
+}
+
+/** One socket for the whole app. Updates arrive at 10 Hz per vehicle and are flushed to React 5 times a second. */
+let state: State = { connected: false, telemetry: {}, safety: {}, alert: null };
+let pending: State = state;
+let timer: number | undefined;
+let socket: Socket | null = null;
+let users = 0;
+const listeners = new Set<() => void>();
+
+const update = (patch: Partial<State>) => {
+  pending = { ...pending, ...patch };
+  timer ??= window.setTimeout(() => {
+    timer = undefined;
+    state = pending;
+    listeners.forEach((l) => l());
+  }, 200);
+};
+
+const connect = () => {
+  socket = io(import.meta.env.VITE_BACKEND_URL || window.location.origin, {
+    auth: (cb) => cb({ token: localStorage.getItem('token') }),
+    transports: ['websocket', 'polling']
+  });
+  socket.on('connect', () => update({ connected: true }));
+  socket.on('disconnect', () => update({ connected: false }));
+  socket.on('connect_error', (e) => {
+    update({ connected: false });
+    if (e.message === 'unauthorized') signOut();
+  });
+  socket.on('telemetry:update', (t: Telemetry) => update({ telemetry: { ...pending.telemetry, [t.vehicleId]: t } }));
+  socket.on('safety:state:update', (s: Safety) => {
+    // Demo states are keyed by plate rather than id.
+    const id = Object.values(pending.telemetry).find((t) => t.plateNumber === s.vehicleId)?.vehicleId ?? s.vehicleId;
+    update({ safety: { ...pending.safety, [id]: s } });
+  });
+  socket.on('safety:alert', (alert: Alert) => update({ alert }));
+};
+
+/** Mounted once by the signed-in layout. */
+export const useLiveConnection = () =>
+  useEffect(() => {
+    if (users++ === 0) connect();
+    return () => {
+      if (--users === 0) {
+        socket?.disconnect();
+        socket = null;
+        pending = { connected: false, telemetry: {}, safety: {}, alert: null };
+        update({});
+      }
+    };
+  }, []);
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+
+export const useLive = () => useSyncExternalStore(subscribe, () => state);
+
+/** Live data for one vehicle, by plate or id. Undefined until the server has sent something. */
+export const useVehicleLive = (key?: string) => {
+  const { connected, telemetry, safety, alert } = useLive();
+  const t = Object.values(telemetry).find((x) => x.plateNumber === key || x.vehicleId === key);
+  const id = t?.vehicleId;
+  return {
+    connected,
+    telemetry: t,
+    safety: id ? safety[id] : undefined,
+    alert: alert && id && alert.vehicleId === id ? alert : null
+  };
+};

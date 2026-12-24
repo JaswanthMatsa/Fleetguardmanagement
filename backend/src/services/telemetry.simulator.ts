@@ -5,6 +5,7 @@ import { OSRMService, PRESET_CORRIDORS, getHaversineDistanceMeters } from './osr
 import { InterventionEngine } from './intervention.engine';
 import { MacroFatigueService } from './macro-fatigue.service';
 import { ENV } from '../config/env';
+import { AlertDispatchService } from './alert-dispatch.service';
 
 const prisma = new PrismaClient();
 
@@ -33,6 +34,9 @@ export interface SimulatedVehicleState {
   simulatedMar: number;
   scenarioMode?: 'NORMAL' | 'SCENARIO_A' | 'SCENARIO_B' | 'SCENARIO_C';
   scenarioStartTick?: number;
+  /** While in the future, a real device owns this vehicle and the simulation leaves it alone. */
+  liveUntilMs?: number;
+  lastSnapshotMs?: number;
   isPaused?: boolean;
   status?: 'RUNNING' | 'PAUSED' | 'IDLE' | 'COMPLETED';
 }
@@ -170,7 +174,7 @@ export class TelemetrySimulator {
           vehicleId: v.id,
           plateNumber: v.plateNumber,
           driverId,
-          driverName: driverName || 'Assigned Fleet Pilot',
+          driverName: driverName || undefined,
           driverSafetyScore: driverSafetyScore || 95.0,
           tripId,
           originName,
@@ -228,6 +232,8 @@ export class TelemetrySimulator {
     for (const state of this.simulatedVehicles.values()) {
       if (processedStates.has(state)) continue;
       processedStates.add(state);
+
+      if (state.liveUntilMs && state.liveUntilMs > Date.now()) continue;
 
       const coords = state.routeCoordinates;
       if (!coords || coords.length < 2) continue;
@@ -448,7 +454,9 @@ export class TelemetrySimulator {
           activeRawStage,
           state.speed,
           state.tripId
-        ).catch(() => {});
+        )
+          .then((a) => AlertDispatchService.fromAssessment(a, state.plateNumber, state.driverName))
+          .catch(() => {});
       }
 
       // Save periodic DB snapshot every 10 seconds
@@ -523,7 +531,7 @@ export class TelemetrySimulator {
 
     // Determine Driver
     let targetDriverId = driverId || vehicle.driverId || undefined;
-    let driverName = 'Assigned Fleet Pilot';
+    let driverName: string | undefined;
     let driverSafetyScore = 95.0;
 
     if (targetDriverId) {
@@ -532,7 +540,7 @@ export class TelemetrySimulator {
         include: { user: true }
       });
       if (driver) {
-        driverName = driver.user?.name || 'Assigned Driver';
+        driverName = driver.user?.name || undefined;
         driverSafetyScore = driver.safetyRating || 95.0;
       }
     }
@@ -763,6 +771,10 @@ export class TelemetrySimulator {
       heading?: number;
       steerRate?: number;
       latAccel?: number;
+      rpm?: number;
+      engineTemp?: number;
+      fuelLevel?: number;
+      batteryVoltage?: number;
     }
   ) {
     const state = this.findState(vehicleIdOrPlate);
@@ -777,6 +789,11 @@ export class TelemetrySimulator {
     state.heading = Math.round(heading);
     state.steerRate = steerRate;
     state.latAccel = latAccel;
+    state.rpm = gps.rpm ?? Math.round(1400 + (speed / 100) * 1200);
+    state.engineTemp = gps.engineTemp ?? state.engineTemp;
+    state.fuelLevel = gps.fuelLevel ?? state.fuelLevel;
+    state.batteryVoltage = gps.batteryVoltage ?? state.batteryVoltage;
+    state.liveUntilMs = Date.now() + 15000;
 
     const payload: LiveTelemetryPayload = {
       vehicleId: state.vehicleId,
@@ -792,18 +809,38 @@ export class TelemetrySimulator {
       latitude: parseFloat(gps.latitude.toFixed(6)),
       longitude: parseFloat(gps.longitude.toFixed(6)),
       speed: parseFloat(speed.toFixed(1)),
-      rpm: Math.round(1400 + (speed / 100) * 1200),
+      rpm: state.rpm,
       engineTemp: state.engineTemp,
       fuelLevel: parseFloat(state.fuelLevel.toFixed(2)),
       batteryVoltage: state.batteryVoltage,
       heading: Math.round(heading),
       timestamp: new Date().toISOString(),
-      tripProgressPct: 50.0
+      tripProgressPct: Math.round((state.currentSegmentIndex / Math.max(1, state.routeCoordinates.length - 1)) * 1000) / 10
     };
 
     emitTelemetryUpdate(payload);
 
-    await InterventionEngine.processSafetyCycle(
+    if (Date.now() - (state.lastSnapshotMs ?? 0) >= 10000) {
+      state.lastSnapshotMs = Date.now();
+      await prisma.vehicleTelemetry.create({
+        data: {
+          vehicleId: state.vehicleId,
+          tripId: state.tripId || null,
+          latitude: payload.latitude,
+          longitude: payload.longitude,
+          speed: payload.speed,
+          rpm: payload.rpm,
+          engineTemp: payload.engineTemp,
+          batteryVoltage: payload.batteryVoltage,
+          fuelLevel: payload.fuelLevel,
+          heading: payload.heading,
+          steerRate,
+          latAccel
+        }
+      });
+    }
+
+    const assessment = await InterventionEngine.processSafetyCycle(
       state.vehicleId,
       state.driverId,
       this.liveAdasCache.online && this.liveAdasCache.faceDetected ? this.liveAdasCache.ear : state.simulatedEar,
@@ -814,6 +851,7 @@ export class TelemetrySimulator {
       speed,
       state.tripId
     );
+    AlertDispatchService.fromAssessment(assessment, state.plateNumber, state.driverName);
 
     return payload;
   }

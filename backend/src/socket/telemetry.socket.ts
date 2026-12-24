@@ -1,5 +1,12 @@
 import { Server as HttpServer } from 'http';
 import { Server, Socket } from 'socket.io';
+import { PrismaClient } from '@prisma/client';
+import { ENV } from '../config/env';
+import { verifyToken } from '../middleware/auth.middleware';
+import { STAFF } from '../middleware/rbac.middleware';
+import { AlertDispatchService } from '../services/alert-dispatch.service';
+
+const prisma = new PrismaClient();
 
 let ioInstance: Server | null = null;
 
@@ -39,61 +46,60 @@ export interface SafetyAlertPayload {
   message?: string;
 }
 
+const FLEET_ROOM = 'fleet-telemetry';
+
+/** Vehicles a driver may watch: their assigned vehicle plus any trip in progress. */
+const vehiclesForDriver = async (userId: string) => {
+  const [vehicles, trips] = await Promise.all([
+    prisma.vehicle.findMany({ where: { driver: { userId } }, select: { id: true } }),
+    prisma.trip.findMany({ where: { driver: { userId }, status: 'IN_PROGRESS' }, select: { vehicleId: true } })
+  ]);
+  return [...new Set([...vehicles.map((v) => v.id), ...trips.map((t) => t.vehicleId)])];
+};
+
 export const setupSocketIO = (server: HttpServer): Server => {
-  const io = new Server(server, {
-    cors: {
-      origin: '*',
-      methods: ['GET', 'POST']
+  const io = new Server(server, { cors: { origin: ENV.FRONTEND_ORIGINS, methods: ['GET', 'POST'] } });
+
+  io.use((socket, next) => {
+    try {
+      socket.data.user = verifyToken(String(socket.handshake.auth?.token ?? ''));
+      next();
+    } catch {
+      next(new Error('unauthorized'));
     }
   });
 
-  io.on('connection', (socket: Socket) => {
-    console.log(`[Socket.IO] Client connected: ${socket.id}`);
+  io.on('connection', async (socket: Socket) => {
+    const { id, role } = socket.data.user;
 
-    // Join default room for real-time fleet telematics
-    socket.join('fleet-telemetry');
-
-    socket.on('join-room', (roomName: string) => {
-      socket.join(roomName);
-      console.log(`[Socket.IO] Client ${socket.id} joined room: ${roomName}`);
-    });
-
-    socket.on('demo:emit:safety:state', (assessment: any) => {
-      io.to('fleet-telemetry').emit('safety:state:update', assessment);
-      if (assessment.vehicleId) {
-        io.to(`vehicle-${assessment.vehicleId}`).emit('safety:state:update', assessment);
-      }
-    });
-
-    socket.on('leave-room', (roomName: string) => {
-      socket.leave(roomName);
-    });
-
-    socket.on('disconnect', () => {
-      console.log(`[Socket.IO] Client disconnected: ${socket.id}`);
-    });
+    if (STAFF.includes(role)) {
+      socket.join(FLEET_ROOM);
+      socket.on('demo:emit:safety:state', (assessment: any) => {
+        io.to(FLEET_ROOM).to(`vehicle-${assessment?.vehicleId}`).emit('safety:state:update', assessment);
+      });
+    } else if (role === 'DRIVER') {
+      const ids = await vehiclesForDriver(id).catch(() => []);
+      socket.join(ids.map((v) => `vehicle-${v}`));
+    }
   });
 
   ioInstance = io;
   return io;
 };
 
-export const getIO = (): Server | null => {
-  return ioInstance;
+export const getIO = (): Server | null => ioInstance;
+
+/** Sends once to everyone watching the fleet or this vehicle. */
+const emitForVehicle = (event: string, vehicleId: string | undefined, payload: unknown) => {
+  if (!ioInstance) return;
+  const target = vehicleId ? ioInstance.to(FLEET_ROOM).to(`vehicle-${vehicleId}`) : ioInstance.to(FLEET_ROOM);
+  target.emit(event, payload);
 };
 
-export const emitTelemetryUpdate = (telemetry: LiveTelemetryPayload) => {
-  if (ioInstance) {
-    ioInstance.to('fleet-telemetry').emit('telemetry:update', telemetry);
-    if (telemetry.vehicleId) {
-      ioInstance.to(`vehicle-${telemetry.vehicleId}`).emit('telemetry:vehicle', telemetry);
-    }
-  }
-};
+export const emitTelemetryUpdate = (telemetry: LiveTelemetryPayload) =>
+  emitForVehicle('telemetry:update', telemetry.vehicleId, telemetry);
 
 export const emitSafetyAlert = (alert: SafetyAlertPayload) => {
-  if (ioInstance) {
-    ioInstance.to('fleet-telemetry').emit('safety:alert', alert);
-    ioInstance.emit('safety:alert:global', alert);
-  }
+  emitForVehicle('safety:alert', alert.vehicleId, alert);
+  AlertDispatchService.fromAlert(alert);
 };
