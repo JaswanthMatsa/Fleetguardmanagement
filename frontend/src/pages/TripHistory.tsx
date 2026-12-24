@@ -29,7 +29,7 @@ const TripHistory = () => {
             {page.map((t) => (
               <li key={t.id} className="grid gap-x-6 gap-y-2 px-4 py-3.5 md:grid-cols-[1fr_auto] md:items-center">
                 <div className="min-w-0">
-                  <p className="flex min-w-0 items-center gap-2 font-display text-xl font-semibold">
+                  <p className="flex min-w-0 items-center gap-2 font-medium">
                     <span className="truncate" title={t.origin}>{place(t.origin)}</span>
                     <ArrowRight className="size-3.5 shrink-0 text-slate-500" />
                     <span className="truncate" title={t.destination}>{place(t.destination)}</span>

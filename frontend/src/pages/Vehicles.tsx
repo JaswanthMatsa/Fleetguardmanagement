@@ -4,7 +4,6 @@ import api, { errorText } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useLive } from '../lib/live';
 import { label, short, TONES, type Tone } from '../lib/format';
-import { Plate } from '../components/Road';
 import { STAFF } from '../lib/roles';
 import { Badge, Bar, Button, Card, Empty, Field, Modal, Page, SearchBox, useToast } from '../components/ui';
 
@@ -46,8 +45,8 @@ const Vehicles = () => {
               <Card key={v.id} className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h2><Plate big>{v.plateNumber}</Plate></h2>
-                    <p className="mt-2 truncate text-sm text-slate-400" title={v.model}>{short(v.model)}</p>
+                    <h2 className="text-lg font-semibold">{v.plateNumber}</h2>
+                    <p className="truncate text-sm text-slate-400" title={v.model}>{short(v.model)}</p>
                   </div>
                   <Badge tone={TONES[v.status]}>{label(v.status)}</Badge>
                 </div>

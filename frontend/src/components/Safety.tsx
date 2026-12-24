@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { duration, label, riskLabel, riskTone, TONES, type Tone } from '../lib/format';
 import type { Headroom, Factor, Safety } from '../lib/live';
-import { Dial } from './Road';
+import { INK, Trace } from './Trace';
 import { Badge, Bar, Card, Empty } from './ui';
 
 const FACTORS: [RegExp, string][] = [
@@ -9,16 +9,13 @@ const FACTORS: [RegExp, string][] = [
 ];
 const factorName = (f: string) => FACTORS.find(([re]) => re.test(f))?.[1] ?? f;
 
-const Sparkline = ({ data, limit }: { data: number[]; limit: number }) => {
-  if (data.length < 2) return null;
-  const pts = data.map((v, i) => `${(i / (data.length - 1)) * 100},${(1 - v) * 40}`).join(' ');
-  return (
-    <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-14 w-full" role="img" aria-label={`Headroom trend, from ${Math.round(data[0] * 100)}% to ${Math.round(data[data.length - 1] * 100)}%`}>
-      <line x1="0" x2="100" y1={(1 - limit) * 40} y2={(1 - limit) * 40} stroke="var(--color-slate-500)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
-      <polyline points={pts} fill="none" stroke="var(--color-accent)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-};
+/** Big reading with its context on the right. */
+const Reading = ({ value, note, tone }: { value: number; note?: string | false; tone: Tone }) => (
+  <div className="flex items-end justify-between gap-3">
+    <p className="text-5xl font-medium leading-none tracking-tight">{Math.round(value)}<span className="ml-1 text-xl text-slate-400">%</span></p>
+    {note && <p className="text-right text-sm font-medium" style={{ color: INK[tone] }}>{note}</p>}
+  </div>
+);
 
 export const HeadroomCard = ({ data }: { data?: Headroom }) => {
   if (!data) return <Card title="Driver headroom"><Empty>No live data</Empty></Card>;
@@ -32,9 +29,11 @@ export const HeadroomCard = ({ data }: { data?: Headroom }) => {
   return (
     <Card title="Driver headroom" aside={<Badge tone={TONES[data.headroomLevel]}>{label(data.headroomLevel)}</Badge>}>
       <div className="space-y-4">
-        <Dial label="Headroom" value={pct} tone={TONES[data.headroomLevel]} limit={Math.round(limit * 100)} />
-        <p className="-mt-6 h-6 text-center font-medium text-warn">{ttc != null && (ttc < 1 ? 'Critical now' : `Critical in ${duration(ttc)}`)}</p>
-        <Sparkline data={(data.recent_ch_i_history ?? []).map((h) => h.chI)} limit={limit} />
+        <Reading value={pct} tone={TONES[data.headroomLevel]} note={ttc != null && (ttc < 1 ? 'At limit' : `Limit in ${duration(ttc)}`)} />
+        <div>
+          <Trace data={data} tone={TONES[data.headroomLevel]} />
+          <div className="mt-1.5 flex justify-between text-xs text-slate-400"><span>Limit {Math.round(limit * 100)}%</span><span>Forecast</span></div>
+        </div>
         {strain && (
           <div className="grid grid-cols-2 gap-x-5 gap-y-3 border-t border-line pt-3">
             {[...strain, ['Fatigue, 10 min', fatigue / 100] as const].map(([name, v]) => (
@@ -60,7 +59,8 @@ export const RiskCard = ({ score, level, factors }: { score?: number; level?: st
   return (
     <Card title="Risk" aside={<Badge tone={tone}>{riskLabel(level)}</Badge>}>
       <div className="space-y-4">
-        <Dial label="Risk" value={score} tone={tone} />
+        <Reading value={score} tone={tone} />
+        <Bar label="Risk" value={score} tone={tone} />
         <div className="space-y-3 border-t border-line pt-3">
           {rows.map((f) => (
             <div key={f.factor} className="space-y-1.5">
@@ -108,8 +108,8 @@ export const ResponseCard = ({ data }: { data?: Safety }) => {
     <Card title="Response" aside={held && <Badge tone="info">Held</Badge>}>
       <div className="space-y-4">
         <dl className="grid grid-cols-2 gap-3">
-          <div><dt className="text-xs text-slate-400">Alert</dt><dd className="num mt-1.5 text-2xl">{ACTIONS[ch.recommendedIntervention] ?? '—'}</dd></div>
-          <div><dt className="text-xs text-slate-400">Recovery</dt><dd className="num mt-1.5 text-2xl">{isRecovered ? 'Attentive' : `${seen.toFixed(1)} / ${need.toFixed(1)}s`}</dd></div>
+          <div><dt className="text-xs text-slate-400">Alert</dt><dd className="mt-1 text-lg font-medium">{ACTIONS[ch.recommendedIntervention] ?? '—'}</dd></div>
+          <div><dt className="text-xs text-slate-400">Recovery</dt><dd className="mt-1 text-lg font-medium">{isRecovered ? 'Attentive' : `${seen.toFixed(1)} / ${need.toFixed(1)}s`}</dd></div>
         </dl>
         <ol className="space-y-2.5 border-t border-line pt-3 text-sm" aria-live="polite">
           {log.length === 0 && <li className="text-slate-500">No changes yet</li>}

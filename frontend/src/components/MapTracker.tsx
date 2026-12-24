@@ -78,7 +78,7 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, zone
   }, [latitude, longitude, heading, warn, follow, ready, drawing]);
 
   return (
-    <div className="absolute inset-0 overflow-hidden rounded-2xl">
+    <div className="absolute inset-0 overflow-hidden rounded-lg border border-line">
       <div ref={box} className="absolute inset-0" />
       <div className="absolute right-3 top-3 z-[400] flex gap-2">
         <Button className={`${follow ? '!bg-accent !text-slate-950' : '!bg-surface'}`} icon={<Crosshair />} aria-label="Follow vehicle" title="Follow vehicle" aria-pressed={follow} onClick={() => { setFollow(true); if (ready) map.current?.setView([latitude, longitude], 11); }} />

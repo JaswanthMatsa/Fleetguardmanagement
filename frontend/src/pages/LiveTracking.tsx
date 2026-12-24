@@ -6,7 +6,7 @@ import { useVehicleLive } from '../lib/live';
 import { label, place, short, TONES } from '../lib/format';
 import { AdasCameraFeed } from '../components/AdasCameraFeed';
 import { MapTracker, type LatLng, type Zone } from '../components/MapTracker';
-import { Lane, Plate } from '../components/Road';
+import { RouteLine } from '../components/Trace';
 import { HeadroomCard, ResponseCard, RiskCard } from '../components/Safety';
 import { TripModal } from '../components/TripModal';
 import { useVehicles, VehicleSelect } from '../components/VehicleSelect';
@@ -97,6 +97,7 @@ const LiveTracking = () => {
       title="Live"
       actions={
         <>
+          <Badge tone={TONES[status]}>{label(status)}</Badge>
           <VehicleSelect vehicles={vehicles} value={plate} onChange={(v) => setParams({ v }, { replace: true })} />
           {driving && <Button icon={<Pause />} aria-label="Pause" title="Pause" onClick={() => post('/simulation/pause', {})} />}
           {status === 'PAUSED' && <Button icon={<Play />} aria-label="Resume" title="Resume" onClick={() => post('/simulation/resume', {})} />}
@@ -107,39 +108,32 @@ const LiveTracking = () => {
       }
     >
       {fresh && (
-        <div role="alert" className={`flex items-center gap-3 rounded-2xl px-5 py-4 font-display text-2xl font-bold ${alert.stage >= 3 ? 'bg-bad text-slate-950' : 'bg-warn text-slate-950'}`}>
-          <TriangleAlert className="size-7" /> {label(alert.eventType)} · {short(t?.driverName) || plate}
+        <div role="alert" className={`flex items-center gap-3 rounded-lg px-4 py-3 text-lg font-semibold ${alert.stage >= 3 ? 'bg-bad text-slate-950' : 'bg-warn text-slate-950'}`}>
+          <TriangleAlert className="size-5" /> {label(alert.eventType)} · {short(t?.driverName) || plate}
         </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 lg:h-[calc(100dvh-12rem)] lg:min-h-[34rem] lg:sticky lg:top-4">
           {draft && (
-            <form onSubmit={saveZone} className="flex flex-wrap items-end gap-2 rounded-xl border border-warn/40 bg-surface p-3">
+            <form onSubmit={saveZone} className="flex flex-wrap items-end gap-2 rounded-lg border border-warn/40 bg-surface p-3">
               <div className="min-w-40 flex-1"><Field label={draft.length < 3 ? 'Tap the map to mark corners' : 'Zone name'} required maxLength={60} value={zoneName} onChange={(e) => setZoneName(e.target.value)} /></div>
               <Button icon={<Undo2 />} aria-label="Undo corner" title="Undo corner" disabled={!draft.length} onClick={() => setDraft(draft.slice(0, -1))} />
               <Button onClick={() => setDraft(null)}>Cancel</Button>
               <Button type="submit" kind="primary" disabled={draft.length < 3}>Save</Button>
             </form>
           )}
-          <div className="relative min-h-[34rem] flex-1 lg:min-h-0">
+          <div className="relative min-h-80 flex-1 lg:min-h-0">
             <MapTracker latitude={t?.latitude} longitude={t?.longitude} heading={t?.heading} route={route} warn={safety?.cognitiveHeadroom.macroState === 'ADVISORY_ACTIVE'} zones={zones} draft={draft} onPoint={(p) => setDraft((d) => [...(d ?? []), p])} />
-            <div className="pointer-events-none absolute left-3 top-3 z-[400] flex max-w-[calc(100%-8rem)] flex-wrap items-center gap-2">
-              {plate && <Plate big>{plate}</Plate>}
-              <span className="rounded-full bg-base"><Badge tone={TONES[status]}>{label(status)}</Badge></span>
+          </div>
+          <div className="grid items-center gap-x-8 gap-y-4 rounded-lg border border-line bg-surface p-4 xl:grid-cols-[auto_1fr]">
+            <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
+              <p className="text-5xl font-medium leading-none tracking-tight">{t ? Math.round(t.speed) : '—'}<span className="ml-1.5 text-[1rem] tracking-normal text-slate-400">km/h</span></p>
+              {gauges.map(([name, value, unit, bad]) => (
+                <p key={name}><span className="block text-xs text-slate-400">{name}</span><span className={`text-lg font-medium ${bad ? 'text-bad' : ''}`}>{value}</span> <span className="text-xs text-slate-400">{unit}</span></p>
+              ))}
             </div>
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[400] bg-gradient-to-t from-base via-base/90 to-transparent px-4 pb-6 pt-16 sm:px-5">
-              <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-                <p><span className="num text-7xl sm:text-8xl">{t ? Math.round(t.speed) : '—'}</span><span className="ml-2 text-slate-300">km/h</span></p>
-                <div className="flex gap-5 pb-1.5 sm:gap-7">
-                  {gauges.map(([name, value, unit, bad]) => (
-                    <p key={name}><span className="block text-sm text-slate-400">{name}</span><span className={`num text-3xl ${bad ? 'text-bad' : ''}`}>{value}</span> <span className="text-sm text-slate-400">{unit}</span></p>
-                  ))}
-                </div>
-              </div>
-              <Lane progress={t?.tripProgressPct ?? 0} speed={driving ? t?.speed ?? 0 : 0} color="var(--color-accent)" />
-              <p className="flex justify-between gap-4 font-medium"><span>{place(t?.originName) || 'No trip'}</span><span>{place(t?.destinationName)}</span></p>
-            </div>
+            <RouteLine progress={t?.tripProgressPct ?? 0} from={place(t?.originName)} to={place(t?.destinationName)} />
           </div>
         </div>
         <div className="min-w-0 space-y-4">
