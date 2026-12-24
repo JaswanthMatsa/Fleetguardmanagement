@@ -35,18 +35,19 @@ export const Login = () => {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center p-4">
-      <div className="w-full max-w-sm space-y-6">
-        <h1 className="flex items-center justify-center gap-2.5 text-2xl font-semibold">
-          <ShieldCheck className="size-7 text-accent" /> FleetGuard
+    <main className="relative flex min-h-dvh items-center justify-center p-4">
+      <div className="night" aria-hidden="true"><i /></div>
+      <div className="relative w-full max-w-sm space-y-6">
+        <h1 className="flex items-center justify-center gap-3 text-5xl font-bold">
+          <span className="grid size-12 place-items-center rounded-xl bg-accent text-slate-950"><ShieldCheck className="size-7" /></span> FleetGuard
         </h1>
-        <form onSubmit={submit} className="space-y-4 rounded-xl border border-line bg-surface p-6">
+        <form onSubmit={submit} className="space-y-4 rounded-2xl bg-surface p-6 shadow-2xl">
           <Field label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+          {error && <p role="alert" className="text-sm text-bad">{error}</p>}
           <Button type="submit" kind="primary" busy={busy} className="w-full">Sign in</Button>
         </form>
-        <div className="flex items-center justify-center gap-2 text-sm text-slate-400">
+        <div className="flex items-center justify-center gap-2 rounded-2xl bg-surface p-3 text-sm text-slate-400">
           Demo
           {DEMO.map(([name, mail, pass]) => (
             <Button key={name} onClick={() => { setEmail(mail); setPassword(pass); }}>{name}</Button>

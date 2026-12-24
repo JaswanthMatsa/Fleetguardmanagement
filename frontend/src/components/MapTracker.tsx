@@ -13,9 +13,9 @@ const icon = (heading: number, warn?: boolean) =>
     className: '',
     iconSize: [32, 32],
     iconAnchor: [16, 16],
-    html: `<svg width="32" height="32" viewBox="0 0 32 32" style="transform:rotate(${heading}deg)"><circle cx="16" cy="16" r="15" fill="${warn ? '#f59e0b' : '#22d3ee'}" stroke="#0a0e16" stroke-width="2"/><path d="M16 7l6 16-6-4-6 4z" fill="#0a0e16"/></svg>`
+    html: `<svg width="32" height="32" viewBox="0 0 32 32" style="transform:rotate(${heading}deg)"><circle cx="16" cy="16" r="15" fill="${warn ? '#ffb020' : '#d2f832'}" stroke="#0c0d0c" stroke-width="2"/><path d="M16 7l6 16-6-4-6 4z" fill="#0c0d0c"/></svg>`
   });
-const dot = (at: [number, number], color: string) => L.circleMarker(at, { radius: 6, fillColor: color, color: '#0a0e16', weight: 2, fillOpacity: 1 });
+const dot = (at: [number, number], color: string) => L.circleMarker(at, { radius: 6, fillColor: color, color: '#0c0d0c', weight: 2, fillOpacity: 1 });
 
 export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, zones, draft, onPoint }: Props) => {
   const box = useRef<HTMLDivElement>(null);
@@ -28,7 +28,7 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, zone
   useEffect(() => {
     if (!box.current) return;
     const m = L.map(box.current, { center: [20.6, 78.9], zoom: 5, zoomControl: false });
-    m.attributionControl.setPrefix(false);
+    m.attributionControl.setPrefix(false).setPosition('bottomright');
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
     m.on('dragstart', () => setFollow(false));
     const ro = new ResizeObserver(() => m.invalidateSize());
@@ -42,12 +42,12 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, zone
     line.current?.remove();
     line.current = null;
     if (!route || route.length < 2) return;
-    line.current = L.featureGroup([L.polyline(route, { color: '#22d3ee', weight: 4, opacity: 0.8 }), dot(route[0], '#f1f5f9'), dot(route[route.length - 1], '#10b981')]).addTo(map.current);
+    line.current = L.featureGroup([L.polyline(route, { color: '#d2f832', weight: 4, opacity: 0.8 }), dot(route[0], '#f1f5f9'), dot(route[route.length - 1], '#3ddc97')]).addTo(map.current);
   }, [route]);
 
   useEffect(() => {
     if (!map.current || !zones?.length) return;
-    const group = L.featureGroup(zones.map((z) => L.polygon(z.polygon, { color: '#f59e0b', weight: 2, fillOpacity: 0.12 }).bindTooltip(z.name))).addTo(map.current);
+    const group = L.featureGroup(zones.map((z) => L.polygon(z.polygon, { color: '#ffb020', weight: 2, fillOpacity: 0.12 }).bindTooltip(z.name))).addTo(map.current);
     return () => { group.remove(); };
   }, [zones]);
 
@@ -65,7 +65,7 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, zone
   }, [drawing]);
   useEffect(() => {
     if (!map.current || !draft?.length) return;
-    const group = L.featureGroup([L.polygon(draft, { color: '#f59e0b', weight: 2, dashArray: '5 5', interactive: false }), ...draft.map((p) => dot(p, '#f59e0b'))]).addTo(map.current);
+    const group = L.featureGroup([L.polygon(draft, { color: '#ffb020', weight: 2, dashArray: '5 5', interactive: false }), ...draft.map((p) => dot(p, '#ffb020'))]).addTo(map.current);
     return () => { group.remove(); };
   }, [draft]);
 
@@ -78,10 +78,10 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, zone
   }, [latitude, longitude, heading, warn, follow, ready, drawing]);
 
   return (
-    <div className="relative h-full min-h-80 overflow-hidden rounded-xl border border-line">
+    <div className="absolute inset-0 overflow-hidden rounded-2xl">
       <div ref={box} className="absolute inset-0" />
       <div className="absolute right-3 top-3 z-[400] flex gap-2">
-        <Button className={`!bg-surface ${follow ? '!text-accent' : ''}`} icon={<Crosshair />} aria-label="Follow vehicle" title="Follow vehicle" aria-pressed={follow} onClick={() => { setFollow(true); if (ready) map.current?.setView([latitude, longitude], 11); }} />
+        <Button className={`${follow ? '!bg-accent !text-slate-950' : '!bg-surface'}`} icon={<Crosshair />} aria-label="Follow vehicle" title="Follow vehicle" aria-pressed={follow} onClick={() => { setFollow(true); if (ready) map.current?.setView([latitude, longitude], 11); }} />
         <Button className="!bg-surface" icon={<Maximize2 />} aria-label="Show route" title="Show route" disabled={!route} onClick={() => { setFollow(false); if (line.current) map.current?.fitBounds(line.current.getBounds(), { padding: [40, 40] }); }} />
       </div>
     </div>

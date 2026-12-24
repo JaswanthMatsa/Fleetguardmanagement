@@ -55,7 +55,7 @@ const Incidents = () => {
               <li key={i.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 py-3 md:grid-cols-[6.5rem_1fr_9rem_7rem_12rem]">
                 <span className="hidden md:block"><Badge tone={TONES[i.severity]}>{label(i.severity)}</Badge></span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{label(i.eventType)}{i.closureDuration ? <span className="font-normal text-slate-400"> · eyes closed {i.closureDuration.toFixed(1)}s</span> : null}</p>
+                  <p className="truncate font-medium">{label(i.eventType)}{i.closureDuration ? <span className="font-normal text-slate-400"> · eyes closed {i.closureDuration.toFixed(1)}s</span> : null}</p>
                   <p className="truncate text-xs text-slate-400" title={i.notes ?? undefined}>{i.vehicle?.plateNumber ?? 'Unknown vehicle'} · {short(i.driver?.user?.name) || 'No driver'}{i.notes && ` · ${i.notes}`}</p>
                   <p className="mt-1.5 flex items-center gap-2 text-xs text-slate-400 md:hidden"><Badge tone={TONES[i.severity]}>{label(i.severity)}</Badge>{when(i.createdAt)}</p>
                 </div>

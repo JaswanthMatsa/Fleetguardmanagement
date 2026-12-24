@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { duration, label, riskLabel, riskTone, TONES, type Tone } from '../lib/format';
 import type { Headroom, Factor, Safety } from '../lib/live';
+import { Dial } from './Road';
 import { Badge, Bar, Card, Empty } from './ui';
 
 const FACTORS: [RegExp, string][] = [
@@ -31,11 +32,8 @@ export const HeadroomCard = ({ data }: { data?: Headroom }) => {
   return (
     <Card title="Driver headroom" aside={<Badge tone={TONES[data.headroomLevel]}>{label(data.headroomLevel)}</Badge>}>
       <div className="space-y-4">
-        <div className="flex items-end justify-between">
-          <span className="text-4xl font-semibold tabular-nums">{pct}<span className="text-lg text-slate-400">%</span></span>
-          {ttc != null && <span className="text-sm text-amber-300">{ttc < 1 ? 'Critical now' : `Critical in ${duration(ttc)}`}</span>}
-        </div>
-        <Bar label="Headroom" value={pct} tone={TONES[data.headroomLevel]} marker={Math.round(limit * 100)} />
+        <Dial label="Headroom" value={pct} tone={TONES[data.headroomLevel]} limit={Math.round(limit * 100)} />
+        <p className="-mt-6 h-6 text-center font-medium text-warn">{ttc != null && (ttc < 1 ? 'Critical now' : `Critical in ${duration(ttc)}`)}</p>
         <Sparkline data={(data.recent_ch_i_history ?? []).map((h) => h.chI)} limit={limit} />
         {strain && (
           <div className="grid grid-cols-2 gap-x-5 gap-y-3 border-t border-line pt-3">
@@ -62,8 +60,7 @@ export const RiskCard = ({ score, level, factors }: { score?: number; level?: st
   return (
     <Card title="Risk" aside={<Badge tone={tone}>{riskLabel(level)}</Badge>}>
       <div className="space-y-4">
-        <p className="text-4xl font-semibold tabular-nums">{Math.round(score)}<span className="text-lg text-slate-400">%</span></p>
-        <Bar label="Risk" value={score} tone={tone} />
+        <Dial label="Risk" value={score} tone={tone} />
         <div className="space-y-3 border-t border-line pt-3">
           {rows.map((f) => (
             <div key={f.factor} className="space-y-1.5">
@@ -111,8 +108,8 @@ export const ResponseCard = ({ data }: { data?: Safety }) => {
     <Card title="Response" aside={held && <Badge tone="info">Held</Badge>}>
       <div className="space-y-4">
         <dl className="grid grid-cols-2 gap-3">
-          <div><dt className="text-xs text-slate-400">Alert</dt><dd className="mt-1 text-lg font-semibold">{ACTIONS[ch.recommendedIntervention] ?? '—'}</dd></div>
-          <div><dt className="text-xs text-slate-400">Recovery</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{isRecovered ? 'Attentive' : `${seen.toFixed(1)} / ${need.toFixed(1)}s`}</dd></div>
+          <div><dt className="text-xs text-slate-400">Alert</dt><dd className="num mt-1.5 text-2xl">{ACTIONS[ch.recommendedIntervention] ?? '—'}</dd></div>
+          <div><dt className="text-xs text-slate-400">Recovery</dt><dd className="num mt-1.5 text-2xl">{isRecovered ? 'Attentive' : `${seen.toFixed(1)} / ${need.toFixed(1)}s`}</dd></div>
         </dl>
         <ol className="space-y-2.5 border-t border-line pt-3 text-sm" aria-live="polite">
           {log.length === 0 && <li className="text-slate-500">No changes yet</li>}

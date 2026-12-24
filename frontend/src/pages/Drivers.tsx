@@ -47,7 +47,7 @@ const Drivers = () => {
             <Card key={d.id} className="space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h2 className="truncate font-semibold" title={d.user?.email}>{short(d.user?.name)}</h2>
+                  <h2 className="truncate text-2xl font-bold leading-tight" title={d.user?.email}>{short(d.user?.name)}</h2>
                   <p className="truncate text-xs text-slate-400">{d.vehicles?.[0]?.plateNumber ?? 'No vehicle'}</p>
                 </div>
                 <Badge tone={TONES[d.status]}>{label(d.status)}</Badge>
@@ -61,7 +61,7 @@ const Drivers = () => {
                 <span className="flex items-center gap-1">
                   {plural(d._count?.driverSafetyEvents ?? 0, 'alert')}
                   {user?.role === 'ADMIN' && (
-                    <button type="button" aria-label={`Delete ${short(d.user?.name)}`} onClick={() => setRemoving(d)} className="-mr-2 rounded-lg p-2 text-slate-500 hover:text-rose-300"><Trash2 className="size-4" /></button>
+                    <button type="button" aria-label={`Delete ${short(d.user?.name)}`} onClick={() => setRemoving(d)} className="-mr-2 rounded-lg p-2 text-slate-500 hover:text-bad"><Trash2 className="size-4" /></button>
                   )}
                 </span>
               </div>

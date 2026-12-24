@@ -73,7 +73,7 @@ export const TripModal = ({ plate, driverId, onClose, onStarted }: { plate: stri
           </Select>
         )}
         <Slider label="Cruising speed" min={30} max={110} value={speed} display={`${speed} km/h`} onChange={setSpeed} />
-        {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+        {error && <p role="alert" className="text-sm text-bad">{error}</p>}
         <Button type="submit" kind="primary" busy={busy} disabled={mode === 'city' ? from === to : !corridor} className="w-full">
           Start{mode === 'city' && route ? ` · ${Math.round(route.distanceKm)} km, ${route.durationHours.toFixed(1)} h` : ''}
         </Button>

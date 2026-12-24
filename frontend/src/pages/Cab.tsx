@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { useLive } from '../lib/live';
 import { place } from '../lib/format';
+import { Dial, Lane } from '../components/Road';
 import { chime, unlock } from '../lib/chime';
-import { Bar, Button } from '../components/ui';
+import { Button } from '../components/ui';
 
 /** In-cab screen: one word, one colour, readable at a glance. */
 const Cab = () => {
@@ -34,18 +35,21 @@ const Cab = () => {
 
   const [word, style] = !t ? ['No trip', 'bg-surface']
     : !driving ? ['Stopped', 'bg-surface']
-    : [['Good', 'bg-good/20'], ['Take a break', 'bg-warn text-slate-950'], ['Pull over', 'bg-bad']][level];
+    : [['Good', 'bg-base'], ['Take a break', 'bg-warn text-slate-950'], ['Pull over', 'bg-bad text-slate-950']][level];
 
   return (
     <div className={`flex h-full min-h-96 flex-col justify-between p-6 transition-colors duration-500 ${style}`}>
       <div className="flex items-center justify-between gap-4">
-        <p className="truncate text-lg font-medium">{t?.destinationName ? place(t.destinationName) : ''}</p>
+        <p className="truncate font-display text-2xl font-semibold">{t?.destinationName ? place(t.destinationName) : ''}</p>
         <Button className="!h-12 !w-12 shrink-0 [&_svg]:!size-6 !text-inherit" aria-pressed={sound} aria-label="Alert sound" title="Alert sound" icon={sound ? <Volume2 /> : <VolumeX />} onClick={() => { unlock(); setSound(!sound); }} />
       </div>
-      <p role="status" className="text-center text-6xl font-semibold sm:text-8xl">{word}</p>
+      <div className="text-center">
+        <p role="status" className="num text-7xl sm:text-9xl">{word}</p>
+        {driving && ch && level === 0 && <Dial label="Headroom" className="mt-6 max-w-72" value={ch.cognitiveHeadroomIndex * 100} tone="good" />}
+      </div>
       <div className="space-y-4">
-        {t && <p className="text-center text-4xl font-semibold tabular-nums">{Math.round(t.speed)} <span className="text-xl font-normal opacity-70">km/h</span></p>}
-        {t && <Bar label="Trip progress" value={t.tripProgressPct} />}
+        {t && <p className="num text-center text-6xl">{Math.round(t.speed)} <span className="font-sans text-xl font-normal opacity-70">km/h</span></p>}
+        {t && <Lane progress={t.tripProgressPct} speed={driving ? t.speed : 0} color={level ? '#0c0d0c' : 'var(--color-good)'} />}
       </div>
     </div>
   );

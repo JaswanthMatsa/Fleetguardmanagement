@@ -3,12 +3,12 @@ import { Loader2, Search, X } from 'lucide-react';
 import type { Tone } from '../lib/format';
 
 const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ');
-export const FILL: Record<Tone, string> = { good: 'bg-good', warn: 'bg-warn', bad: 'bg-bad', info: 'bg-accent', mute: 'bg-slate-500' };
+export const FILL: Record<Tone, string> = { good: 'bg-good', warn: 'bg-warn', bad: 'bg-bad', info: 'bg-slate-300', mute: 'bg-slate-500' };
 
 export const Page = ({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) => (
   <div className="mx-auto max-w-[1480px] space-y-4 p-4 md:p-6">
     <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold">{title}</h1>
+      <h1 className="text-4xl font-bold leading-none">{title}</h1>
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
     </div>
     {children}
@@ -16,10 +16,10 @@ export const Page = ({ title, actions, children }: { title: string; actions?: Re
 );
 
 export const Card = ({ title, aside, className, children }: { title?: string; aside?: ReactNode; className?: string; children: ReactNode }) => (
-  <section className={cx('min-w-0 rounded-xl border border-line bg-surface p-4', className)}>
+  <section className={cx('min-w-0 rounded-2xl bg-surface p-5', className)}>
     {(title || aside) && (
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-medium text-slate-300">{title}</h2>
+        <h2 className="text-xl font-semibold leading-none">{title}</h2>
         {aside}
       </div>
     )}
@@ -36,9 +36,9 @@ export const Button = ({ kind = 'ghost', busy, icon, children, className, disabl
     className={cx(
       'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4',
       children ? 'px-3.5' : 'w-9',
-      kind === 'primary' && 'bg-accent text-slate-950 hover:bg-cyan-300',
+      kind === 'primary' && 'bg-accent font-semibold text-slate-950 hover:bg-white',
       kind === 'ghost' && 'border border-line bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]',
-      kind === 'danger' && 'border border-bad/40 text-rose-300 hover:bg-bad/15',
+      kind === 'danger' && 'border border-bad/40 text-bad hover:bg-bad/15',
       className
     )}
   >
@@ -48,8 +48,8 @@ export const Button = ({ kind = 'ghost', busy, icon, children, className, disabl
 );
 
 const BADGE: Record<Tone, string> = {
-  good: 'bg-good/12 text-emerald-300', warn: 'bg-warn/12 text-amber-300', bad: 'bg-bad/15 text-rose-300',
-  info: 'bg-accent/12 text-cyan-300', mute: 'bg-white/[0.06] text-slate-300'
+  good: 'bg-good/12 text-good', warn: 'bg-warn/12 text-warn', bad: 'bg-bad/15 text-bad',
+  info: 'bg-white/10 text-slate-100', mute: 'bg-white/[0.06] text-slate-300'
 };
 export const Badge = ({ tone = 'mute', children }: { tone?: Tone; children: ReactNode }) => (
   <span className={cx('inline-flex items-center gap-1.5 justify-self-start whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium', BADGE[tone])}>
@@ -59,14 +59,14 @@ export const Badge = ({ tone = 'mute', children }: { tone?: Tone; children: Reac
 );
 
 export const Stat = ({ label, value, unit, tone }: { label: string; value: ReactNode; unit?: string; tone?: Tone }) => (
-  <div className="rounded-xl border border-line bg-surface px-4 py-3">
-    <div className="flex items-center gap-1.5 text-xs text-slate-400">
+  <div className="rounded-2xl bg-surface px-5 py-4">
+    <div className="flex items-center gap-1.5 text-sm text-slate-400">
       {tone && <span className={cx('size-1.5 rounded-full', FILL[tone])} />}
       {label}
     </div>
-    <div className="mt-1 text-2xl font-semibold tabular-nums">
+    <div className="num mt-2 text-5xl">
       {value}
-      {unit && <span className="ml-1 text-sm font-normal text-slate-400">{unit}</span>}
+      {unit && <span className="ml-1.5 font-sans text-base font-normal text-slate-400">{unit}</span>}
     </div>
   </div>
 );
@@ -86,7 +86,7 @@ export const Segmented = <T extends string | number>({ value, options, onChange,
         type="button"
         aria-pressed={o.value === value}
         onClick={() => onChange(o.value)}
-        className={cx('h-8 whitespace-nowrap rounded-md px-3 text-sm transition-colors', o.value === value ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white')}
+        className={cx('h-8 whitespace-nowrap rounded-md px-3 text-sm transition-colors', o.value === value ? 'bg-slate-100 font-semibold text-slate-950' : 'text-slate-400 hover:text-white')}
       >
         {o.label}
       </button>
@@ -113,7 +113,7 @@ export const Slider = ({ label, value, display, onChange, ...rest }: { label: st
       <span className="text-slate-300">{label}</span>
       <span className="font-medium tabular-nums">{display}</span>
     </span>
-    <input type="range" {...rest} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-cyan-400" />
+    <input type="range" {...rest} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full" />
   </label>
 );
 export const SearchBox = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
@@ -141,7 +141,7 @@ export const Modal = ({ title, onClose, children }: { title: string; onClose: ()
     >
       <div className="p-5">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-2xl font-bold">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-slate-400 hover:text-white"><X className="size-5" /></button>
         </div>
         {children}

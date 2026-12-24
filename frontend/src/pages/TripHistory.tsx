@@ -29,7 +29,7 @@ const TripHistory = () => {
             {page.map((t) => (
               <li key={t.id} className="grid gap-x-6 gap-y-2 px-4 py-3.5 md:grid-cols-[1fr_auto] md:items-center">
                 <div className="min-w-0">
-                  <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                  <p className="flex min-w-0 items-center gap-2 font-display text-xl font-semibold">
                     <span className="truncate" title={t.origin}>{place(t.origin)}</span>
                     <ArrowRight className="size-3.5 shrink-0 text-slate-500" />
                     <span className="truncate" title={t.destination}>{place(t.destination)}</span>
@@ -38,7 +38,7 @@ const TripHistory = () => {
                 </div>
                 <div className="flex items-center gap-5 text-sm tabular-nums">
                   <span className="md:w-20 md:text-right">{Math.round(t.distance)} km</span>
-                  <span className={`md:w-20 md:text-right ${t._count?.driverSafetyEvents ? 'text-amber-300' : 'text-slate-500'}`}>{t._count?.driverSafetyEvents ? plural(t._count.driverSafetyEvents, 'alert') : ''}</span>
+                  <span className={`md:w-20 md:text-right ${t._count?.driverSafetyEvents ? 'text-warn' : 'text-slate-500'}`}>{t._count?.driverSafetyEvents ? plural(t._count.driverSafetyEvents, 'alert') : ''}</span>
                   <span className="md:w-28">{t.status !== 'COMPLETED' && <Badge tone={TONES[t.status]}>{label(t.status)}</Badge>}</span>
                   <Button icon={<FileText />} aria-label="PDF report" title="PDF report" onClick={() => download(`/trips/${t.id}/report`, `trip-${t.vehicle?.plateNumber ?? t.id}.pdf`).catch(() => notify('Report failed', 'bad'))} />
                 </div>

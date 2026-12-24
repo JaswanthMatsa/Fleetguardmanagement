@@ -31,8 +31,8 @@ export const DashboardLayout = () => {
     <div className="flex h-dvh overflow-hidden">
       {open && <div className="fixed inset-0 z-[600] bg-black/60 lg:hidden" onClick={() => setOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-[700] flex w-56 flex-col border-r border-line bg-surface transition-[translate,visibility] lg:visible lg:static lg:translate-x-0 ${open ? '' : 'invisible -translate-x-full'}`}>
-        <div className="flex h-14 items-center gap-2.5 px-5 font-semibold">
-          <ShieldCheck className="size-5 text-accent" /> FleetGuard
+        <div className="flex h-20 items-center gap-3 px-5 font-display text-2xl font-bold">
+          <span className="grid size-9 place-items-center rounded-lg bg-accent text-slate-950"><ShieldCheck className="size-5" /></span> FleetGuard
         </div>
         <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
           {NAV.filter((n) => n.roles.includes(user?.role ?? '')).map(({ to, icon: Icon, text }) => (
@@ -41,7 +41,7 @@ export const DashboardLayout = () => {
               to={to}
               end={to === '/'}
               className={({ isActive }) =>
-                `flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${isActive ? 'bg-accent/10 font-medium text-cyan-300' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`
+                `flex h-10 items-center gap-3 rounded-lg px-3 transition-colors ${isActive ? 'bg-accent font-semibold text-slate-950' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`
               }
             >
               <Icon className="size-[18px]" /> {text}
@@ -65,7 +65,7 @@ export const DashboardLayout = () => {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 lg:hidden">
           <button type="button" onClick={() => setOpen(true)} aria-label="Menu" className="rounded-lg p-2 hover:bg-white/5"><Menu className="size-5" /></button>
-          <span className="font-semibold">FleetGuard</span>
+          <span className="font-display text-2xl font-bold">FleetGuard</span>
         </header>
         <main className="flex-1 overflow-y-auto">
           <Suspense fallback={<Activity className="m-8 size-5 animate-pulse text-slate-500" />}>
