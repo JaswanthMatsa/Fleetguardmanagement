@@ -57,7 +57,10 @@ export interface Factor {
   impact: number;
 }
 
+export interface Band { heartRate: number | null; usual: number | null; still: boolean; worn: boolean; battery: number | null; simulated: boolean; agrees: boolean; buzz: 'short' | 'long' | null }
+
 export interface Safety {
+  band?: Band | null;
   vehicleId: string;
   cognitiveHeadroom: Headroom;
   recoveryState: { requiredRecoveryWindowSec: number; observedAttentiveSec: number; isRecovered: boolean; activeStage: number };

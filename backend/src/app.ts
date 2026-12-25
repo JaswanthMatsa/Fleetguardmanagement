@@ -12,6 +12,7 @@ import adasRoutes from './routes/adas.routes';
 import riskRoutes from './routes/risk.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import simulationRoutes from './routes/simulation.routes';
+import bandRoutes from './routes/band.routes';
 import telemetryRoutes from './routes/telemetry.routes';
 import geofenceRoutes from './routes/geofence.routes';
 import notificationRoutes from './routes/notification.routes';
@@ -42,6 +43,7 @@ export const createApp = () => {
   app.use('/api/auth', authRoutes);
 
   // Devices (edge token) or staff
+  app.use('/api/band', authenticateDeviceOrJwt, staffOrDevice, bandRoutes);
   app.use('/api/telemetry', authenticateDeviceOrJwt, staffOrDevice, telemetryRoutes);
   app.use(['/api/safety', '/api/events'], authenticateDeviceOrJwt, staffOrDevice, safetyRoutes);
 

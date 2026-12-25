@@ -8,7 +8,7 @@ import { label, place, short, TONES } from '../lib/format';
 import { AdasCameraFeed } from '../components/AdasCameraFeed';
 import { MapTracker, type LatLng, type Zone } from '../components/MapTracker';
 import { RouteLine } from '../components/Trace';
-import { HeadroomCard, ResponseCard, RiskCard } from '../components/Safety';
+import { BandCard, HeadroomCard, ResponseCard, RiskCard } from '../components/Safety';
 import { DemoStory } from '../components/DemoStory';
 import { TripModal } from '../components/TripModal';
 import { useVehicles, VehicleSelect } from '../components/VehicleSelect';
@@ -147,7 +147,8 @@ const LiveTracking = () => {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        <BandCard data={safety?.band} disabled={!driving} onSimulate={(on) => post('/simulation/band', { on })} />
         <RiskCard score={safety?.mlRisk.riskScorePct} level={safety?.mlRisk.riskLevel} factors={safety?.mlRisk.featureContributions} />
         <ResponseCard key={plate} data={safety} />
         <Card title="Demo" className="space-y-3">

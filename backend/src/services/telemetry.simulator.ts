@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { emitTelemetryUpdate, emitSafetyAlert, LiveTelemetryPayload } from '../socket/telemetry.socket';
 import { OSRMService, PRESET_CORRIDORS, getHaversineDistanceMeters } from './osrm.service';
 import { InterventionEngine } from './intervention.engine';
+import { BandService } from './band.service';
 import { ForecastEngine } from './forecast.engine';
 import { MacroFatigueService } from './macro-fatigue.service';
 import { ENV } from '../config/env';
@@ -410,6 +411,8 @@ export class TelemetrySimulator {
       // Periodic Closed-Loop Safety Assessment (every 500ms = 5 ticks; ONLY when actively RUNNING and not paused)
       const isVehicleActivelyRunning =
         !state.isPaused && state.status !== 'PAUSED' && state.status !== 'COMPLETED' && state.status !== 'IDLE';
+
+      if (this.tickCount % 10 === 0) BandService.tick(state.vehicleId, isVehicleActivelyRunning ? Math.min(1, Math.max(0, (0.32 - state.simulatedEar) / 0.17)) : 0);
 
       if (isVehicleActivelyRunning && this.tickCount % 5 === 0) {
         const canBindLiveCamera =

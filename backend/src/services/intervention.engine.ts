@@ -5,6 +5,7 @@ import { RecoveryEngine, RecoverySessionState } from './recovery.engine';
 import { SafetyMemoryService } from './safety-memory.service';
 import { ForecastEngine } from './forecast.engine';
 import { WorkloadGateService } from './workload-gate.service';
+import { BandService, BandState } from './band.service';
 import { MacroFatigueService } from './macro-fatigue.service';
 import { FORECAST_INTERVENTION_POLICY } from '../config/forecast.policy';
 import { MACRO_FATIGUE_POLICY } from '../config/macro-fatigue.policy';
@@ -18,6 +19,7 @@ export interface FullSafetyAssessment {
   driverId?: string;
   cognitiveHeadroom: CognitiveStateResult;
   recoveryState: RecoverySessionState;
+  band: BandState | null;
   mlRisk: {
     riskProbability: number;
     riskScorePct: number;
@@ -154,6 +156,9 @@ export class InterventionEngine {
       cognitiveHeadroom.voiceNote = MACRO_FATIGUE_POLICY.voiceNote;
     }
 
+    // The wrist band can strengthen a warning, never start one.
+    const band = BandService.apply(vehicleId, cognitiveHeadroom, timestampMs);
+
     // 3. Evaluate Dynamic Recovery Window (T_rec) & Anti-Flapping
     const recoveryState = RecoveryEngine.updateRecoveryState(
       vehicleId,
@@ -238,6 +243,7 @@ export class InterventionEngine {
       driverId,
       cognitiveHeadroom,
       recoveryState,
+      band,
       mlRisk,
       timestamp: new Date().toISOString()
     };

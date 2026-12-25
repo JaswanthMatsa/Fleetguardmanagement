@@ -251,6 +251,18 @@ python ml/src/train_real.py --feature_dir ml/features --label label_drowsy
 
 Whole subjects are held out, and the report gives AUC with a 95% interval. The live service does not use this model until you review it and choose to.
 
+## Wrist band
+
+On **Live**, click **Simulate band**, wait about 20 seconds for it to learn the usual heart rate, then play **Demo**. A real band replaces the simulated one by sending this about once a second, with `ADAS_EDGE_TOKEN`:
+
+```bash
+curl -X POST http://localhost:5000/api/band/ingest -H "Authorization: Bearer $ADAS_EDGE_TOKEN" -H "Content-Type: application/json" -d '{"vehicleId":"KA-01-EQ-9821","heartRate":72,"motion":0.12,"worn":true,"battery":90}'
+```
+
+The reply is `{"buzz": null}`, `"short"` or `"long"`, which tells the band when to vibrate. `motion` is wrist movement in g.
+
+The band never raises an alert alone. If heart rate is at least 8% under usual and the wrist has been still for 10 seconds, it turns an on-screen warning into a vibrating one. These limits are starting points and **have not been tested on drivers**; the simulated heart rate also falls much faster than a real one. Heart rate is health data: it is shown only to managers and that vehicle's driver, is never saved, and needs the driver's consent.
+
 ## Eye model
 
 The camera decides whether the eyes are closed with a trained model (`ml/models/eye_state.onnx`, included). It combines the eye aspect ratio, the face tracker's blink score and a small network that looks at the eye. Alerts depend on this decision.

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Vibrate, Watch } from 'lucide-react';
 import { duration, label, riskLabel, riskTone, TONES, type Tone } from '../lib/format';
-import type { Headroom, Factor, Safety } from '../lib/live';
+import type { Band, Headroom, Factor, Safety } from '../lib/live';
 import { INK, Trace } from './Trace';
-import { Badge, Bar, Card, Empty } from './ui';
+import { Badge, Bar, Button, Card, Empty } from './ui';
 
 const FACTORS: [RegExp, string][] = [
   [/yawn/i, 'Yawning'], [/fatigue|ear/i, 'Fatigue'], [/speed/i, 'Speed'], [/maneuver|steer|kinematic/i, 'Handling'], [/shift|session|duration/i, 'Shift length'], [/hour|night|circadian/i, 'Time of day']
@@ -72,6 +73,28 @@ export const RiskCard = ({ score, level, factors }: { score?: number; level?: st
             </div>
           ))}
         </div>
+      </div>
+    </Card>
+  );
+};
+
+/** Wrist band. It backs the camera up, so it says whether it agrees rather than giving a verdict of its own. */
+export const BandCard = ({ data, disabled, onSimulate }: { data?: Band | null; disabled?: boolean; onSimulate: (on: boolean) => void }) => {
+  if (!data) return <Card title="Wrist band"><Empty>No band</Empty><Button className="w-full" icon={<Watch />} disabled={disabled} onClick={() => onSimulate(true)}>Simulate band</Button></Card>;
+  const change = data.heartRate !== null && data.usual !== null ? data.heartRate - data.usual : null;
+  const [text, tone]: [string, Tone] = !data.worn ? ['Off wrist', 'mute'] : data.agrees ? ['Slow and still', 'warn'] : data.usual === null ? ['Learning', 'mute'] : ['Normal', 'good'];
+  return (
+    <Card title="Wrist band" aside={<Badge tone={tone}>{text}</Badge>}>
+      <div className="space-y-4">
+        <div className="flex items-end justify-between gap-3">
+          <p className="display text-6xl font-semibold leading-none">{data.heartRate ?? '—'}<span className="ml-1.5 font-sans text-[1rem] font-normal text-muted">bpm</span></p>
+          {data.buzz && <p className={`flex items-center gap-1.5 font-medium ${data.buzz === 'long' ? 'text-bad' : 'text-warn'}`}><Vibrate className="size-5 animate-pulse" /> Vibrating</p>}
+        </div>
+        <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3">
+          <div><dt className="text-xs text-muted">Against usual</dt><dd className="mt-1 text-lg font-medium">{change === null ? '—' : change === 0 ? 'Same' : `${change > 0 ? '+' : '−'}${Math.abs(change)}`}</dd></div>
+          <div><dt className="text-xs text-muted">Wrist</dt><dd className="mt-1 text-lg font-medium">{!data.worn ? '—' : data.still ? 'Still' : 'Moving'}</dd></div>
+        </dl>
+        {data.simulated && <div className="flex items-center justify-between border-t border-line pt-3 text-sm text-muted">Simulated<Button onClick={() => onSimulate(false)}>Remove</Button></div>}
       </div>
     </Card>
   );

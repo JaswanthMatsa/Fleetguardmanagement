@@ -1,3 +1,4 @@
+import { BandService } from '../services/band.service';
 import { Router, Request, Response } from 'express';
 import axios from 'axios';
 import { PrismaClient } from '@prisma/client';
@@ -458,6 +459,14 @@ router.post('/run', async (req: Request, res: Response) => {
     console.error('Run simulation error:', error);
     return res.status(500).json({ error: 'Simulation execution failed: ' + error.message });
   }
+});
+
+// POST /api/simulation/band — wear or remove a simulated wrist band
+router.post('/band', (req: Request, res: Response) => {
+  const state = TelemetrySimulator.findState(String(req.body?.vehicleId ?? ''));
+  if (!state) return res.status(404).json({ error: 'Vehicle not found' });
+  BandService.simulate(state.vehicleId, req.body.on === true);
+  return res.json({ on: req.body.on === true });
 });
 
 // POST /api/simulation/trigger-scenario (Section 14 Repeatable Demo)
