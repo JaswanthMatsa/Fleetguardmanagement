@@ -7,7 +7,8 @@ import { homeFor } from '../lib/roles';
 import { Scene } from '../components/Scene';
 import { Button, Field } from '../components/ui';
 
-const DEMO = [
+/** Shown while developing, or when built with VITE_DEMO=true. A normal production build has none. */
+const DEMO = !import.meta.env.DEV && import.meta.env.VITE_DEMO !== 'true' ? [] : [
   ['Admin', 'admin@fleetguard.ai', 'admin123'],
   ['Manager', 'manager@fleetguard.ai', 'manager123'],
   ['Driver', 'rajesh.kumar@fleetguard.ai', 'driver123']
@@ -49,12 +50,12 @@ export const Login = () => {
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
           <Button type="submit" kind="primary" busy={busy} className="w-full">Sign in</Button>
         </form>
-        <div className="flex items-center gap-2 mt-6 border-t border-line pt-5 text-sm text-muted">
+        {DEMO.length > 0 && (<div className="flex items-center gap-2 mt-6 border-t border-line pt-5 text-sm text-muted">
           Demo
           {DEMO.map(([name, mail, pass]) => (
             <Button key={name} onClick={() => { setEmail(mail); setPassword(pass); }}>{name}</Button>
           ))}
-        </div>
+        </div>)}
       </div>
     </main>
   );

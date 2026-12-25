@@ -1,0 +1,85 @@
+{
+  "dataset": "UTA-RLDD blink features",
+  "source_commit": "2bafc985c46526fa0dfe3a93bb96fcee1d8d7ac4",
+  "split": "authors' 5 folds, people never shared",
+  "drowsy_vs_alert": {
+    "people": 58,
+    "videos": 116,
+    "windows": 5167,
+    "auc_per_window": 0.927,
+    "auc": 0.932,
+    "auc_95ci": [
+      0.889,
+      0.969
+    ],
+    "drowsy_caught": 0.862,
+    "drowsy_caught_95ci": [
+      0.775,
+      0.948
+    ],
+    "alert_correct": 0.897,
+    "alert_correct_95ci": [
+      0.81,
+      0.966
+    ]
+  },
+  "low_vigilance_vs_alert": {
+    "people": 58,
+    "videos": 116,
+    "windows": 5142,
+    "auc_per_window": 0.871,
+    "auc": 0.891,
+    "auc_95ci": [
+      0.837,
+      0.942
+    ],
+    "drowsy_caught": 0.81,
+    "drowsy_caught_95ci": [
+      0.707,
+      0.897
+    ],
+    "alert_correct": 0.845,
+    "alert_correct_95ci": [
+      0.759,
+      0.931
+    ]
+  },
+  "drowsy_vs_low_vigilance": {
+    "people": 58,
+    "videos": 116,
+    "windows": 7013,
+    "auc_per_window": 0.587,
+    "auc": 0.562,
+    "auc_95ci": [
+      0.493,
+      0.645
+    ],
+    "drowsy_caught": 0.517,
+    "drowsy_caught_95ci": [
+      0.379,
+      0.638
+    ],
+    "alert_correct": 0.586,
+    "alert_correct_95ci": [
+      0.465,
+      0.707
+    ]
+  },
+  "limits": [
+    "Recorded at home by people sitting still, not while driving.",
+    "The personal baseline comes from the alert video itself, which makes 'drowsy_vs_alert' optimistic."
+  ],
+  "people_per_fold": [
+    11,
+    12,
+    12,
+    12,
+    11
+  ],
+  "importance": {
+    "frequency": 0.347,
+    "duration": 0.31,
+    "speed": 0.202,
+    "amplitude": 0.142
+  }
+}

@@ -1,0 +1,15 @@
+import { warningStats } from '../tools/warning-stats';
+let failed = 0;
+const check = (name: string, got: unknown, want: unknown) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : ` got ${JSON.stringify(got)}`}`); };
+const s = (x: number) => x * 1000, H = s(3600);
+const pick = (a: number[], c: number[]) => { const r = warningStats(a.map(s), c.map(s), 0, H); return [r.closures, r.warnedBefore, r.missedOrLate, r.medianLeadSec, r.falseAlarms]; };
+check('warned 15 s early', pick([100, 105, 110, 114], [115]), [1, 1, 0, 15, 0]);
+check('no warning is a miss', pick([], [115]), [1, 0, 1, null, 0]);
+check('warning after the closure is late, not false', pick([118], [115]), [1, 0, 1, null, 0]);
+check('warning with no closure is false', pick([100, 900], [115]), [1, 1, 0, 15, 1]);
+check('warning too long before is false', pick([100], [400]), [1, 0, 1, null, 1]);
+check('repeat closures count once', pick([100], [115, 121, 127]), [1, 1, 0, 15, 0]);
+check('two closures, median lead', pick([100, 500], [110, 530]), [2, 2, 0, 20, 0]);
+check('false alarms per hour', warningStats([s(10), s(1000)], [], 0, H / 2).falseAlarmsPerHour, 4);
+console.log(failed ? `${failed} failed` : 'All passed');
+process.exit(failed ? 1 : 0);

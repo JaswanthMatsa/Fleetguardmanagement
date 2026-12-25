@@ -19,7 +19,10 @@
     "test:all": "ts-node src/test/run_all_suites_ordered.ts",
     "test:access": "ts-node src/test/access.test.ts",
     "test:geofence": "ts-node src/test/geofence.test.ts",
-    "demo:fleet": "ts-node prisma/demo-fleet.ts"
+    "demo:fleet": "ts-node prisma/demo-fleet.ts",
+    "report:warning": "ts-node src/tools/warning-report.ts",
+    "set-password": "ts-node src/tools/set-password.ts",
+    "test:warning": "ts-node src/test/warning.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",

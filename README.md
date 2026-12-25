@@ -2,7 +2,7 @@
 
 FleetGuard AI is an end-to-end fleet operations and proactive driver-safety platform combining a React dashboard, a Node.js/Express API, real-time 10 Hz vehicle telemetry, a MediaPipe 478-point Edge ADAS webcam worker, and a FastAPI ML predictive risk microservice. The repository also includes an ML evaluation/calibration workspace (`ml/`) for real-world dataset benchmarking.
 
-> **Project status:** The full stack runs locally or with Docker Compose + PostgreSQL. The risk model is trained on **synthetic** data only; the training code for real datasets (`YawDD`, `UTA-RLDD`, `DMD`) is ready, but the data has to be requested from its owners (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
+> **Project status:** The full stack runs locally or with Docker Compose + PostgreSQL. The live risk model is trained on **synthetic** data only. A separate blink model was tested on real people ([results](#results-on-real-people)) and is not used for alerts. The video training code (`YawDD`, `UTA-RLDD`, `DMD`) is ready, but the data has to be requested from its owners (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
 
 ## What it includes
 
@@ -250,6 +250,38 @@ python ml/src/train_real.py --feature_dir ml/features --label label_drowsy
 ```
 
 Whole subjects are held out, and the report gives AUC with a 95% interval. The live service does not use this model until you review it and choose to.
+
+## Results on real people
+
+`python ml/src/train_blinks.py` trains and tests on blink measurements from 58 people in UTA-RLDD, published by the dataset's authors (Ghoddoosian et al., CVPR Workshops 2019, MIT licence). Nobody is in both training and test data. Full numbers: [ml/REAL_DATA_RESULTS.json](ml/REAL_DATA_RESULTS.json).
+
+| Comparison | AUC per video | 95% interval |
+|---|---|---|
+| Drowsy vs alert | 0.93 | 0.89 to 0.97 |
+| Low vigilance vs alert | 0.89 | 0.84 to 0.94 |
+| Drowsy vs low vigilance | 0.56 | 0.49 to 0.65 |
+
+**Do not quote 0.93 as drowsiness accuracy.** Each person's baseline comes from their alert video, so a model can score well just by noticing a different recording. Where that cannot help (the last row) it is close to chance. The people were also sitting at home, not driving. For these reasons the model does not drive any alert.
+
+## Measuring how early it warns
+
+1. Turn the camera on, start a trip and keep **Demo** off. Test only while sitting still, never while driving.
+2. Ask volunteers to act drowsy and close their eyes for about two seconds, at least 20 times in all.
+3. In `backend/`, give the vehicle and the start and end times:
+
+```bash
+npm run report:warning -- KA-01-EQ-9821 "2026-12-26 10:00" "2026-12-26 10:20"
+```
+
+It prints how many closures were warned about beforehand, the typical lead time and the false alarms. Acted drowsiness shows that the system reacts; it does not prove accuracy on truly tired drivers.
+
+## Before going live
+
+Production builds hide the demo sign-in buttons (build with `VITE_DEMO=true` to keep them). The demo accounts still exist, so give each a new password in `backend/`:
+
+```bash
+npm run set-password -- admin@fleetguard.ai
+```
 
 ## Database notes
 
