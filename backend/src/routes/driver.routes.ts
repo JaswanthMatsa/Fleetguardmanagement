@@ -5,6 +5,7 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { AuthRequest } from '../middleware/auth.middleware';
 import { fitnessSchema, judge } from '../services/fitness.service';
+import { BlinkService } from '../services/blink.service';
 import { TelemetrySimulator } from '../services/telemetry.simulator';
 
 const router = Router();
@@ -43,6 +44,7 @@ router.post('/me/fitness', requireRole('DRIVER'), async (req: AuthRequest, res: 
     const past = await prisma.fitnessCheck.findMany({ where: { driverId: driver.id, result: 'READY' }, orderBy: { createdAt: 'desc' }, take: 10, select: { medianMs: true } });
     const verdict = judge(parsed.data, past.map((p) => p.medianMs));
     await prisma.fitnessCheck.create({ data: { driverId: driver.id, ...verdict } });
+    BlinkService.checked(driver.id, verdict.result === 'TIRED');
     return res.status(201).json(verdict);
   } catch (error: any) {
     console.error('Fitness check error:', error);
@@ -97,6 +99,12 @@ router.post('/', staffOnly, async (req: Request, res: Response) => {
     console.error('Create driver error:', error);
     return res.status(500).json({ error: 'Failed to enroll driver: ' + error.message });
   }
+});
+
+// DELETE /api/drivers/:id/blinks — forget what was learned and start again
+router.delete('/:id/blinks', staffOnly, async (req: Request, res: Response) => {
+  await BlinkService.relearn(req.params.id);
+  return res.json({ relearning: true });
 });
 
 // DELETE /api/drivers/:id

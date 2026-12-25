@@ -1,0 +1,27 @@
+{
+  "rule": "mean length of the last 30 blinks, in standard deviations above the person's own usual",
+  "source_commit": "2bafc985c46526fa0dfe3a93bb96fcee1d8d7ac4",
+  "people": 58,
+  "limit_per_fold": {
+    "1": 0.8,
+    "2": 0.8,
+    "3": 0.8,
+    "4": 0.8,
+    "5": 0.8
+  },
+  "people_warned_same_viewing_time": {
+    "alert": 0.09,
+    "low_vigilance": 0.37,
+    "drowsy": 0.49
+  },
+  "people_warned_whole_video": {
+    "alert": 0.09,
+    "low_vigilance": 0.5,
+    "drowsy": 0.62
+  },
+  "limits": [
+    "People sat at home, not driving.",
+    "Usual and alert come from one recording, drowsy from another, so part of the gap may be the recording.",
+    "Our camera times blinks its own way; only the comparison with usual carries over, and it has not been tested on drivers."
+  ]
+}

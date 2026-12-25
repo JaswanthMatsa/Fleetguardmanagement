@@ -3,7 +3,9 @@
 This document outlines the current implementation status, architectural gaps, and remaining work items required to bring **FleetGuard AI** from its current prototype/simulation stage to a complete, production-grade commercial fleet safety platform.
 
 > **Update 2026-12-24.** Done: camera worker, ML link, PostgreSQL + Docker packaging, HTTP/MQTT telemetry ingestion, alert dispatch (webhook, SMS, email), incident workflow, CSV export, driver cab screen, role-based access, geofencing and off-route alerts, PDF reports, self-hosted OSRM option, real-data trainer.
-> Open: obtaining the real datasets and running the trainer on them. The sections below are the original analysis.
+> Also done, 2026-12-25: assigning and archiving incidents, staff accounts, session renewal, PostgreSQL migrations, installable driver app with rest stops, eye model and blink rule tested on real people, wrist band (simulated), fit check, co-driver.
+> Not needed: Redis. One server holds the live state in memory; it matters only when running several.
+> Open: YawDD and DMD (licence needed), real accident outcomes for the risk score, and tests with real drivers. The sections below are the original analysis.
 
 ---
 

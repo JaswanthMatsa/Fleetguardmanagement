@@ -1,9 +1,7 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
-import { ENV } from '../config/env';
-import { authenticateJwt, AuthRequest } from '../middleware/auth.middleware';
+import { authenticateJwt, AuthRequest, signToken } from '../middleware/auth.middleware';
 import { adminOnly } from '../middleware/rbac.middleware';
 
 const ROLES = ['ADMIN', 'FLEET_MANAGER', 'MAINTENANCE_MANAGER', 'DRIVER'];
@@ -34,16 +32,7 @@ router.post('/login', async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const token = jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role
-      },
-      ENV.JWT_SECRET,
-      { expiresIn: '24h' }
-    );
+    const token = signToken(user);
 
     return res.status(200).json({
       token,
@@ -102,6 +91,13 @@ router.post('/register', authenticateJwt, adminOnly, async (req: Request, res: R
     console.error('Registration error:', error);
     return res.status(500).json({ error: 'Internal server error during registration' });
   }
+});
+
+// POST /api/auth/refresh — keeps a long shift signed in, and picks up role changes
+router.post('/refresh', authenticateJwt, async (req: AuthRequest, res: Response) => {
+  const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+  if (!user) return res.status(401).json({ error: 'Session expired' });
+  return res.json({ token: signToken(user), user: { id: user.id, email: user.email, name: user.name, role: user.role } });
 });
 
 // GET /api/auth/me

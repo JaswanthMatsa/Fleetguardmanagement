@@ -43,7 +43,7 @@ from shared.feature_primitives import (
     RIGHT_EYE,
     MOUTH_OUTER,
 )
-from shared.eye_state import ClosureTimer, EyeState
+from shared.eye_state import BlinkMeter, ClosureTimer, EyeState
 
 # Ensure utf-8 output on Windows
 if sys.platform == "win32":
@@ -105,6 +105,7 @@ class EdgeWorkerState:
         self.closure_warning_sec = 1.5
         self.closed_prob: Optional[float] = None  # from the eye model; None = fall back to EAR
         self.timer = ClosureTimer()
+        self.blinks = BlinkMeter()
 
         # Frame buffers
         self.latest_frame: Optional[np.ndarray] = None
@@ -355,6 +356,7 @@ def video_capture_loop():
             state.state = "STANDBY"
             state.ear = 0.30
             state.mar = 0.14
+            state.blinks.skip()
             state.closure_duration = 0.0
             state.face_detected = False
             state.drowsiness_injected = False
@@ -495,6 +497,11 @@ def video_capture_loop():
             state.timer.reset()
             state.closure_duration = 0.0
 
+        if state.closed_prob is not None and state.face_detected:
+            state.blinks.update(now, eyes_closed())
+        else:
+            state.blinks.skip()
+
         # Stage classification
         if state.drowsiness_injected:
             state.current_stage = 3
@@ -560,6 +567,7 @@ def get_adas_status():
         "state": state.state,
         "ear": round(state.ear, 3),
         "eyes_closed_probability": None if state.closed_prob is None else round(state.closed_prob, 3),
+        "blinks": {"total": state.blinks.total, "recent": list(state.blinks.recent)},
         "mar": round(state.mar, 3),
         "pitch": round(state.pitch, 1),
         "yaw": round(state.yaw, 1),

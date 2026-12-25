@@ -1,0 +1,23 @@
+import { BlinkService as B, NEED } from '../services/blink.service';
+let failed = 0;
+const check = (name: string, ok: boolean) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); };
+let now = 1_000_000, total = 500;
+const blink = (id: string, n: number, ms: number, spread = 40) => { let s = null; for (let i = 0; i < n; i++) s = B.update(id, { total: ++total, recent: [9999, ms + (i % 2 ? spread : -spread)] }, (now += 3000)); return s!; };
+const fresh = (id: string) => { B.seed(id, { n: 0, mean: 0, m2: 0 }); return B.update(id, { total, recent: [900, 900] }, now)!; };
+
+check('no driver or no camera: nothing', B.update(undefined, { total: 1, recent: [] }) === null && B.update('a', undefined) === null);
+check("someone else's earlier blinks are not learned", fresh('a').learned === 0);
+check('learning takes its time', blink('a', NEED - 1, 180).state === 'learning');
+check('then knows the usual', Math.abs(blink('a', 1, 180).usualMs! - 180) <= 2);
+check('same blinks: usual', blink('a', 40, 180).state === 'usual');
+check('a few long blinks are not enough', blink('a', 3, 260).state === 'usual');
+check('steadily longer blinks: slow', blink('a', 30, 230).state === 'slow');
+check('back to usual', blink('a', 30, 185).state === 'usual');
+now += 6 * 60_000;
+check('an old window is forgotten', blink('a', 1, 400).ms === null);
+total = 0;
+check('camera restart does not break it', B.update('a', { total: 0, recent: [] }, now)!.state === 'usual');
+fresh('t'); B.checked('t', true);
+check('never learns from a tired driver', blink('t', 30, 300).learned === 0);
+console.log(failed ? `${failed} failed` : 'All passed');
+process.exit(failed ? 1 : 0);

@@ -6,6 +6,7 @@ Needs only OpenCV at run time. Trained and tested by ml/src/train_eyes.py.
 """
 import json
 import math
+from collections import deque
 from pathlib import Path
 
 import cv2
@@ -70,3 +71,29 @@ class ClosureTimer:
 
     def reset(self):
         self.started = self.last_closed = None
+
+
+class BlinkMeter:
+    """Times each blink. The backend compares the last 30 with the driver's own usual."""
+    MIN_SEC, MAX_SEC = 0.07, 2.0  # shorter is a misread frame, longer is a closure and has its own alarm
+    MAX_GAP = 0.1                 # slower than 10 frames a second is too coarse to time a blink
+
+    def __init__(self):
+        self.total, self.recent = 0, deque(maxlen=30)
+        self.started = self.last = None
+
+    def update(self, now, closed):
+        if self.last is not None and now - self.last > self.MAX_GAP:
+            self.started = None
+        elif closed and self.started is None and self.last is not None:
+            self.started = now
+        elif not closed and self.started is not None:
+            if self.MIN_SEC <= now - self.started <= self.MAX_SEC:
+                self.total += 1
+                self.recent.append(round((now - self.started) * 1000))
+            self.started = None
+        self.last = now
+
+    def skip(self):
+        """No face or no eye model this frame."""
+        self.started = self.last = None

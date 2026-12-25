@@ -6,7 +6,7 @@ import { Button } from './ui';
 
 export type LatLng = [number, number];
 export interface Zone { id: string; name: string; polygon: LatLng[] }
-interface Props { latitude?: number; longitude?: number; heading?: number; route?: [number, number][]; warn?: boolean; zones?: Zone[]; draft?: LatLng[] | null; onPoint?: (p: LatLng) => void }
+interface Props { latitude?: number; longitude?: number; heading?: number; route?: [number, number][]; warn?: boolean; stop?: { name: string; latitude: number; longitude: number } | null; zones?: Zone[]; draft?: LatLng[] | null; onPoint?: (p: LatLng) => void }
 
 const icon = (heading: number, warn?: boolean) =>
   L.divIcon({
@@ -17,7 +17,7 @@ const icon = (heading: number, warn?: boolean) =>
   });
 const dot = (at: [number, number], color: string) => L.circleMarker(at, { radius: 6, fillColor: color, color: '#ffffff', weight: 2, fillOpacity: 1 });
 
-export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, zones, draft, onPoint }: Props) => {
+export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, stop, zones, draft, onPoint }: Props) => {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const truck = useRef<L.Marker | null>(null);
@@ -47,9 +47,16 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, zone
 
   useEffect(() => {
     if (!map.current || !zones?.length) return;
-    const group = L.featureGroup(zones.map((z) => L.polygon(z.polygon, { color: '#d98200', weight: 2, fillOpacity: 0.12 }).bindTooltip(z.name))).addTo(map.current);
+    const group = L.featureGroup(zones.map((z) => L.polygon(z.polygon, { color: '#d98200', weight: 2, fillOpacity: 0.12 }).bindTooltip(document.createTextNode(z.name) as unknown as HTMLElement))).addTo(map.current);
     return () => { group.remove(); };
   }, [zones]);
+
+  const [stopName, stopLat, stopLng] = [stop?.name, stop?.latitude, stop?.longitude];
+  useEffect(() => {
+    if (!map.current || stopLat === undefined || stopLng === undefined) return;
+    const pin = L.circleMarker([stopLat, stopLng], { radius: 9, fillColor: '#0f7a55', color: '#ffffff', weight: 3, fillOpacity: 1 }).bindTooltip(document.createTextNode(stopName || 'Safe stop') as unknown as HTMLElement, { permanent: true, direction: 'top', offset: [0, -8] }).addTo(map.current);
+    return () => { pin.remove(); };
+  }, [stopName, stopLat, stopLng]);
 
   // Drawing: each click adds a corner, and the map stops following the vehicle.
   const drawing = !!draft;

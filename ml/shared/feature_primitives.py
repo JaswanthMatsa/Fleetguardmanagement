@@ -102,6 +102,7 @@ def head_pose_euler(
     """
     Estimate pitch, yaw, roll (degrees) via cv2.solvePnP.
 
+    Pitch is 0 facing the camera, positive looking up, negative with the head dropped.
     Returns (pitch, yaw, roll) = (0, 0, 0) on failure.
     """
     try:
@@ -126,7 +127,8 @@ def head_pose_euler(
         rmat, _ = cv2.Rodrigues(rvec)
         proj_matrix = np.hstack([rmat, tvec])
         _, _, _, _, _, _, euler = cv2.decomposeProjectionMatrix(proj_matrix)
-        pitch = float(euler[0, 0])
+        # The face model has y up and the image y down, so OpenCV reports level as 180, where the sign flips.
+        pitch = 180.0 - float(euler[0, 0]) % 360.0
         yaw   = float(euler[1, 0])
         roll  = float(euler[2, 0])
         return pitch, yaw, roll

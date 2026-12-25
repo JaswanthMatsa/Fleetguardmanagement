@@ -27,7 +27,7 @@ export const TONES: Record<string, Tone> = {
   OPTIMAL: 'good', MODERATE: 'warn', LOW: 'bad', CRITICAL_STRAIN: 'bad',
   RUNNING: 'good', PAUSED: 'warn', COMPLETED: 'mute', IDLE: 'mute', IN_PROGRESS: 'good',
   ACTIVE: 'good', MAINTENANCE: 'warn', STOPPED: 'bad', INACTIVE: 'mute',
-  ON_TRIP: 'good', AVAILABLE: 'info', OPEN: 'bad', ACKNOWLEDGED: 'info', RESOLVED: 'good',
+  ON_TRIP: 'good', AVAILABLE: 'info', OPEN: 'bad', ACKNOWLEDGED: 'info', RESOLVED: 'good', ARCHIVED: 'mute',
   READY: 'good', TIRED: 'bad', REDO: 'warn',
   CRITICAL: 'bad', WARNING: 'warn', INFO: 'info'
 };

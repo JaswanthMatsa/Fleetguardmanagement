@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node smoke.js",
     "test:demo": "node demo.js",
-    "test:codriver": "node codriver.js"
+    "test:codriver": "node codriver.js",
+    "test:ops": "node ops.js"
   },
   "keywords": [],
   "author": "",

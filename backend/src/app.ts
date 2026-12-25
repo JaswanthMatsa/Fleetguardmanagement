@@ -13,6 +13,7 @@ import riskRoutes from './routes/risk.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import simulationRoutes from './routes/simulation.routes';
 import bandRoutes from './routes/band.routes';
+import userRoutes from './routes/user.routes';
 import telemetryRoutes from './routes/telemetry.routes';
 import geofenceRoutes from './routes/geofence.routes';
 import notificationRoutes from './routes/notification.routes';
@@ -49,6 +50,7 @@ export const createApp = () => {
 
   // Signed-in users; each router narrows further by role
   app.use('/api/vehicles', authenticateJwt, vehicleRoutes);
+  app.use('/api/users', authenticateJwt, userRoutes);
   app.use('/api/drivers', authenticateJwt, driverRoutes);
   app.use('/api/trips', authenticateJwt, tripRoutes);
 

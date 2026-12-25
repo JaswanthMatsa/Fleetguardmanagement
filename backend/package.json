@@ -24,7 +24,9 @@
     "set-password": "ts-node src/tools/set-password.ts",
     "test:warning": "ts-node src/test/warning.test.ts",
     "test:band": "ts-node src/test/band.test.ts",
-    "test:codriver": "ts-node src/test/codriver.test.ts"
+    "test:codriver": "ts-node src/test/codriver.test.ts",
+    "test:blinks": "ts-node src/test/blinks.test.ts",
+    "test:stops": "ts-node src/test/stops.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",

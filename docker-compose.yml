@@ -34,6 +34,7 @@ services:
       ML_SERVICE_URL: http://ml:5001
       ADAS_SERVICE_URL: ${ADAS_SERVICE_URL_DOCKER:-http://host.docker.internal:5050}
       OSRM_BASE_URL: ${OSRM_BASE_URL:-https://router.project-osrm.org}
+      OVERPASS_URL: ${OVERPASS_URL-https://overpass-api.de/api/interpreter}
       ADAS_EDGE_TOKEN: ${ADAS_EDGE_TOKEN:-}
       MQTT_URL: ${MQTT_URL:-}
       MQTT_USERNAME: ${MQTT_USERNAME:-}

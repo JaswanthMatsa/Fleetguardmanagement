@@ -3,6 +3,7 @@ import api, { errorText } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useLive } from '../lib/live';
 import { when } from '../lib/format';
+import { Team } from '../components/Team';
 import { Badge, Button, Card, Page, Slider, useToast } from '../components/ui';
 
 interface Notify { channels: string[]; recent: { at: string; channel: string; ok: boolean; error?: string }[]; mqtt: string; deviceToken: boolean }
@@ -78,6 +79,7 @@ const Settings = () => {
             {row('Device token', alerts?.deviceToken, alerts?.deviceToken ? 'Set' : 'Not set')}
           </div>
         </Card>
+        {admin && <Team notify={notify} />}
       </div>
       {toast}
     </Page>

@@ -31,5 +31,7 @@ export const ENV = {
   ALERT_EMAIL_TO: process.env.ALERT_EMAIL_TO || '',
   ADAS_SERVICE_URL: process.env.ADAS_SERVICE_URL || 'http://localhost:5050',
   OSRM_BASE_URL: process.env.OSRM_BASE_URL || 'https://router.project-osrm.org',
+  /** Finds rest areas and fuel stations. Set to an empty value to use towns only. */
+  OVERPASS_URL: process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter',
   TELEMETRY_INTERVAL_MS: 100 // 10Hz
 };

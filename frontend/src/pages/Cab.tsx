@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { cabAnswer, cabReady, useLive } from '../lib/live';
+import api from '../services/api';
+import { StopHint } from '../components/StopHint';
 import { FitCheck } from '../components/FitCheck';
 import { place } from '../lib/format';
 import { RouteLine, Trace } from '../components/Trace';
@@ -10,7 +12,7 @@ import { Button } from '../components/ui';
 
 /** In-cab screen: one word, one colour, readable at a glance. */
 const Cab = () => {
-  const { connected, telemetry, safety, alerts } = useLive();
+  const { connected, telemetry, safety, alerts, stops } = useLive();
   const all = Object.values(telemetry);
   const t = all.find((x) => x.status === 'RUNNING') ?? all[0];
   const ch = t && safety[t.vehicleId]?.cognitiveHeadroom;
@@ -37,6 +39,17 @@ const Cab = () => {
   const level = !driving || !ch ? 0
     : recent >= 3 || ch.cognitiveHeadroomIndex <= 0.3 || (!held && ch.recommendedIntervention === 'LEVEL_3_ACOUSTIC_EMERGENCY' && !justAnswered) ? 2
     : !held && (recent >= 2 || (!quiet && ch.recommendedIntervention !== 'NONE' || ch.macroState === 'ADVISORY_ACTIVE')) ? 1 : 0;
+
+  // A sleeping phone could neither warn nor ask, so keep the screen on while driving.
+  useEffect(() => {
+    if (!driving || !visible || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | undefined, over = false;
+    navigator.wakeLock.request('screen').then((l) => { if (over) void l.release(); else lock = l; }).catch(() => {});
+    return () => { over = true; void lock?.release(); };
+  }, [driving, visible]);
+  const [score, setScore] = useState<number | null>(null);
+  useEffect(() => { if (!driving) api.get('/auth/me').then((r) => setScore(r.data.driver?.safetyRating ?? null)).catch(() => {}); }, [driving]);
+  const stop = t && stops[t.vehicleId];
 
   // Only ask when the driver can see and hear it.
   const id = t?.vehicleId;
@@ -91,6 +104,8 @@ const Cab = () => {
         <p role="status" lang={lang} className={`text-balance display ${lang === 'en' ? 'text-7xl' : 'text-5xl'} font-semibold leading-tight sm:text-8xl`}>{asking ? text.awake : word}</p>
         {asking && <p lang={lang} className="mt-6 text-3xl font-medium">{text.tap}</p>}
         {asking && talk.state === 'asking' && <div className="mx-auto mt-6 h-2 max-w-sm overflow-hidden rounded-full bg-current/20"><div className="h-full rounded-full bg-current transition-[width] duration-500 ease-linear" style={{ width: `${(talk.secondsLeft / 7) * 100}%` }} /></div>}
+        {level > 0 && !asking && stop && <StopHint stop={stop} className="mx-auto mt-6 max-w-full justify-center text-3xl" />}
+        {!driving && score !== null && <p className="mt-6 text-2xl tabular-nums"><span aria-hidden>★ </span><span className="sr-only">Safety score </span>{Math.round(score)}</p>}
         {!driving && <Button kind="primary" className="mt-10 !h-16 !px-10 !text-xl" onClick={() => setChecking(true)}>{text.check}</Button>}
         {driving && ch && level === 0 && <div className="mx-auto mt-8 max-w-md"><Trace data={ch} tone="good" className="h-28" /></div>}
       </div>

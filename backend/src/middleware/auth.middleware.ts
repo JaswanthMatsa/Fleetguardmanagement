@@ -14,7 +14,16 @@ export interface AuthRequest extends Request {
   user?: AuthenticatedUser;
 }
 
-export const verifyToken = (token: string) => jwt.verify(token, ENV.JWT_SECRET) as AuthenticatedUser;
+/** Accounts whose earlier sessions must stop now. Kept in memory; tokens also expire by themselves within a day. */
+const revoked = new Map<string, number>();
+export const revokeSessions = (userId: string) => revoked.set(userId, Math.floor(Date.now() / 1000));
+
+export const signToken = ({ id, email, name, role }: AuthenticatedUser) => jwt.sign({ id, email, name, role }, ENV.JWT_SECRET, { expiresIn: '24h' });
+export const verifyToken = (token: string) => {
+  const user = jwt.verify(token, ENV.JWT_SECRET) as AuthenticatedUser & { iat: number };
+  if (user.iat < (revoked.get(user.id) ?? 0)) throw new Error('revoked');
+  return user as AuthenticatedUser;
+};
 
 const bearer = (req: Request) => {
   const header = req.headers.authorization;

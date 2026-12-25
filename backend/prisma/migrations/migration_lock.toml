@@ -1,0 +1,2 @@
+# Used by the Docker image, which runs PostgreSQL. Local SQLite uses "prisma db push".
+provider = "postgresql"

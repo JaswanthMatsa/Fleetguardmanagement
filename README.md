@@ -190,7 +190,7 @@ Open `http://localhost:8080`. To load demo data into the empty database:
 docker compose exec -e ALLOW_DEMO_RESET=true backend node dist/prisma/seed.js
 ```
 
-The camera worker needs the webcam, so run it on the host (`python run_edge_worker.py`).
+The database is PostgreSQL, set up by `backend/prisma/migrations`. After changing `schema.prisma`, add a migration there as well. The camera worker needs the webcam, so run it on the host (`python run_edge_worker.py`).
 
 ## Roles
 
@@ -266,6 +266,32 @@ These limits are starting points and **have not been tested on drivers**.
 To show it: sign in as a manager in one window and as `rajesh.kumar@fleetguard.ai` in a **private** window. Turn on the speaker in the driver's window, then play **Demo** for KA-01-EQ-9821 on **Live**. Tests: `npm run test:codriver` in `backend/` and in `e2e-tests/`.
 
 Databases created before this feature need one `npx prisma db push` in `backend/`.
+
+## Learning each driver
+
+The camera times every blink. After 60 blinks FleetGuard knows how long this driver's usually last. When the last 30 are clearly longer, a gentle warning starts and the co-driver asks. It never sounds the alarm by itself, and never learns from a driver whose fit check said "Tired". **Live** shows the state; the arrow beside it starts learning again, for example when someone else sits in for the demo.
+
+Tested on the blinks of 58 people (UTA-RLDD), over the same viewing time per person:
+
+| State | People warned |
+|---|---|
+| Drowsy | 49% |
+| Low vigilance | 37% |
+| Alert (false warning) | 9% |
+
+So it catches about half, which is why it asks a question and does no more. People sat at home, and part of the gap may come from comparing different recordings. Reproduce with `python ml/src/test_usual.py`; full numbers: [ml/USUAL_BLINK_RESULTS.json](ml/USUAL_BLINK_RESULTS.json). It has not been tested on drivers.
+
+## Safe stop
+
+When a warning starts, the driver and manager see the next rest area or fuel station on the route, from OpenStreetMap, or the next town if the map service cannot be reached. It sends points along the route to `overpass-api.de`, never the vehicle or driver. Point `OVERPASS_URL` at another server, or leave it empty to use towns only. It cannot tell which side of a divided road a place is on, or whether it is open.
+
+## Driver's phone app
+
+Open the site on the phone, sign in as the driver, and choose **Install app** or **Add to Home screen**. Phones allow this, and keeping the screen on, only over HTTPS; `localhost` works for testing. It needs a production build (`npm run build`).
+
+## Team and incidents
+
+Admins add, delete and reset office accounts under **Settings, Team**. Deleting or resetting signs that person out. Incidents can be assigned to a manager and archived once resolved.
 
 ## Wrist band
 

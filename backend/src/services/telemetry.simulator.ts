@@ -2,7 +2,10 @@ import axios from 'axios';
 import { PrismaClient } from '@prisma/client';
 import { emitTelemetryUpdate, emitSafetyAlert, LiveTelemetryPayload } from '../socket/telemetry.socket';
 import { OSRMService, PRESET_CORRIDORS, getHaversineDistanceMeters } from './osrm.service';
-import { InterventionEngine } from './intervention.engine';
+import { FullSafetyAssessment, InterventionEngine } from './intervention.engine';
+import { SafetyMemoryService } from './safety-memory.service';
+import { nearestIndex, SafeStopService } from './safe-stop.service';
+import type { BlinkFeed } from './blink.service';
 import { BandService } from './band.service';
 import { ForecastEngine } from './forecast.engine';
 import { MacroFatigueService } from './macro-fatigue.service';
@@ -42,6 +45,8 @@ export interface SimulatedVehicleState {
   scenarioStartTick?: number;
   /** While in the future, a real device owns this vehicle and the simulation leaves it alone. */
   liveUntilMs?: number;
+  /** Whether the last safety cycle used the real camera. */
+  onCamera?: boolean;
   lastSnapshotMs?: number;
   isPaused?: boolean;
   status?: 'RUNNING' | 'PAUSED' | 'IDLE' | 'COMPLETED';
@@ -63,6 +68,8 @@ export class TelemetrySimulator {
     mar: number;
     stage: number;
     closureDuration: number;
+    pitch?: number;
+    blinks?: BlinkFeed;
     updatedAt: number;
   } = {
     online: false,
@@ -90,6 +97,8 @@ export class TelemetrySimulator {
           mar: Number(d.mar ?? 0.14),
           stage: Number(d.current_stage ?? d.metrics?.adasStage ?? 0),
           closureDuration: Number(d.closure_duration ?? d.metrics?.closureDuration ?? 0),
+          pitch: Number.isFinite(d.pitch) ? Number(d.pitch) : undefined,
+          blinks: Number.isFinite(d.blinks?.total) && Array.isArray(d.blinks.recent) ? { total: d.blinks.total, recent: d.blinks.recent.map(Number).filter(Number.isFinite) } : undefined,
           updatedAt: Date.now()
         };
         return;
@@ -420,7 +429,6 @@ export class TelemetrySimulator {
           (!state.scenarioMode || state.scenarioMode === 'NORMAL') &&
           this.liveAdasCache.online &&
           this.liveAdasCache.cameraActive &&
-          this.liveAdasCache.faceDetected &&
           Date.now() - this.liveAdasCache.updatedAt < 2500;
 
         if (canBindLiveCamera) {
@@ -432,41 +440,8 @@ export class TelemetrySimulator {
         const activeMar = useLiveCamera ? this.liveAdasCache.mar : state.simulatedMar;
         const activeRawStage = useLiveCamera ? this.liveAdasCache.stage : state.scenarioMode === 'STORY' ? state.simulatedStage ?? 0 : 0;
 
-        if (useLiveCamera && activeRawStage >= 2) {
-          const lastAlert = this.lastAlertEmitMs.get(state.vehicleId) || 0;
-          if (Date.now() - lastAlert > 6000) {
-            this.lastAlertEmitMs.set(state.vehicleId, Date.now());
-            const severity = activeRawStage >= 3 ? 'CRITICAL' : 'WARNING';
-            const eventType = activeRawStage >= 3 ? 'MICRO_SLEEP' : 'DROWSINESS';
-            emitSafetyAlert({
-              vehicleId: state.vehicleId,
-              driverId: state.driverId,
-              eventType,
-              severity,
-              stage: activeRawStage,
-              earValue: activeEar,
-              closureDuration: this.liveAdasCache.closureDuration,
-              timestamp: new Date().toISOString(),
-              message: `Live ADAS ${eventType} detected (EAR ${activeEar.toFixed(2)})`
-            });
-            prisma.driverSafetyEvent
-              .create({
-                data: {
-                  vehicleId: state.vehicleId,
-                  driverId: state.driverId || null,
-                  tripId: state.tripId || null,
-                  eventType,
-                  severity,
-                  stage: activeRawStage,
-                  earValue: activeEar,
-                  closureDuration: this.liveAdasCache.closureDuration,
-                  latitude: payload.latitude,
-                  longitude: payload.longitude
-                }
-              })
-              .catch(() => {});
-          }
-        }
+        if (useLiveCamera) this.reportClosure(state, payload);
+        this.switchCamera(state, useLiveCamera);
 
         InterventionEngine.processSafetyCycle(
           state.vehicleId,
@@ -477,13 +452,13 @@ export class TelemetrySimulator {
           state.latAccel,
           activeRawStage,
           state.speed,
-          state.tripId
+          state.tripId,
+          undefined,
+          undefined,
+          !useLiveCamera || this.liveAdasCache.faceDetected,
+          useLiveCamera ? this.liveAdasCache : undefined
         )
-          .then((a) => {
-            const rehearsal = state.scenarioMode === 'STORY'; // must not text, email or record anything
-            if (a.coDriver?.missed) this.reportNoAnswer(state, payload, rehearsal);
-            if (!rehearsal) AlertDispatchService.fromAssessment(a, state.plateNumber, state.driverName);
-          })
+          .then((a) => this.afterCycle(state, payload, a, state.currentSegmentIndex))
           .catch(() => {});
       }
 
@@ -513,6 +488,59 @@ export class TelemetrySimulator {
   /**
    * Finds state by vehicle ID or plateNumber
    */
+  /** The camera saw a long eye closure: tell everyone and keep a record. */
+  private static reportClosure(state: SimulatedVehicleState, payload: LiveTelemetryPayload) {
+    const { stage, ear } = this.liveAdasCache;
+    if (stage < 2) return;
+    const lastAlert = this.lastAlertEmitMs.get(state.vehicleId) || 0;
+    if (Date.now() - lastAlert > 6000) {
+      this.lastAlertEmitMs.set(state.vehicleId, Date.now());
+      const severity = stage >= 3 ? 'CRITICAL' : 'WARNING';
+      const eventType = stage >= 3 ? 'MICRO_SLEEP' : 'DROWSINESS';
+      emitSafetyAlert({
+        vehicleId: state.vehicleId,
+        driverId: state.driverId,
+        eventType,
+        severity,
+        stage: stage,
+        earValue: ear,
+        closureDuration: this.liveAdasCache.closureDuration,
+        timestamp: new Date().toISOString(),
+        message: `Live ADAS ${eventType} detected (EAR ${ear.toFixed(2)})`
+      });
+      prisma.driverSafetyEvent
+        .create({
+          data: {
+            vehicleId: state.vehicleId,
+            driverId: state.driverId || null,
+            tripId: state.tripId || null,
+            eventType,
+            severity,
+            stage: stage,
+            earValue: ear,
+            closureDuration: this.liveAdasCache.closureDuration,
+            latitude: payload.latitude,
+            longitude: payload.longitude
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  /** Real and simulated faces must not share one "usual", so start again when the source changes. */
+  private static switchCamera(state: SimulatedVehicleState, onCamera: boolean) {
+    if (state.onCamera !== undefined && state.onCamera !== onCamera) MacroFatigueService.resetMacro(state.vehicleId);
+    state.onCamera = onCamera;
+  }
+
+  private static afterCycle(state: SimulatedVehicleState, payload: LiveTelemetryPayload, a: FullSafetyAssessment, routeIndex: number) {
+    const rehearsal = state.scenarioMode === 'STORY'; // must not text, email or record anything
+    if (a.coDriver?.missed) this.reportNoAnswer(state, payload, rehearsal);
+    if (!rehearsal) AlertDispatchService.fromAssessment(a, state.plateNumber, state.driverName);
+    if (state.status === 'COMPLETED' || state.isPaused) return;
+    SafeStopService.update(state, routeIndex, a.cognitiveHeadroom.recommendedIntervention !== 'NONE', rehearsal);
+  }
+
   private static reportNoAnswer(state: SimulatedVehicleState, at: LiveTelemetryPayload, rehearsal: boolean) {
     const event = { vehicleId: state.vehicleId, driverId: state.driverId, eventType: 'NO_RESPONSE', severity: 'CRITICAL' as const, stage: 3 };
     emitSafetyAlert({ ...event, timestamp: new Date().toISOString(), message: `${state.driverName ?? 'Driver'} (${state.plateNumber}) did not answer the co-driver` }, !rehearsal);
@@ -682,6 +710,8 @@ export class TelemetrySimulator {
     state.segmentProgress = 0.0;
     state.targetSpeed = speed;
     state.speed = speed;
+    SafetyMemoryService.startSession(targetDriverId);
+    SafeStopService.clear(state.vehicleId);
     state.isPaused = false;
     state.status = 'RUNNING';
 
@@ -744,6 +774,7 @@ export class TelemetrySimulator {
       }
       console.log(`[TelemetrySimulator] Stopped trip for ${vehicleIdOrPlate}`);
       MacroFatigueService.resetMacro(state.vehicleId);
+      SafeStopService.clear(state.vehicleId);
       return true;
     }
     return false;
@@ -886,18 +917,26 @@ export class TelemetrySimulator {
       });
     }
 
+    const cam = this.liveAdasCache;
+    const useCamera = cam.online && cam.cameraActive && Date.now() - cam.updatedAt < 2500;
+    if (useCamera) this.reportClosure(state, payload);
+    this.switchCamera(state, useCamera);
     const assessment = await InterventionEngine.processSafetyCycle(
       state.vehicleId,
       state.driverId,
-      this.liveAdasCache.online && this.liveAdasCache.faceDetected ? this.liveAdasCache.ear : state.simulatedEar,
-      this.liveAdasCache.online && this.liveAdasCache.faceDetected ? this.liveAdasCache.mar : state.simulatedMar,
+      useCamera ? cam.ear : state.simulatedEar,
+      useCamera ? cam.mar : state.simulatedMar,
       steerRate,
       latAccel,
-      this.liveAdasCache.online && this.liveAdasCache.faceDetected ? this.liveAdasCache.stage : 0,
+      useCamera ? cam.stage : 0,
       speed,
-      state.tripId
+      state.tripId,
+      undefined,
+      undefined,
+      !useCamera || cam.faceDetected,
+      useCamera ? cam : undefined
     );
-    AlertDispatchService.fromAssessment(assessment, state.plateNumber, state.driverName);
+    this.afterCycle(state, payload, assessment, nearestIndex([payload.latitude, payload.longitude], state.routeCoordinates));
 
     return payload;
   }

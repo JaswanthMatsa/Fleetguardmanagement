@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { sendSafetyReport } from '../services/report.service';
-import { staffOnly } from '../middleware/rbac.middleware';
+import { STAFF, staffOnly } from '../middleware/rbac.middleware';
 import { PrismaClient } from '@prisma/client';
 import { emitSafetyAlert, SafetyAlertPayload } from '../socket/telemetry.socket';
 
@@ -25,6 +25,7 @@ const getSafetyEvents = async (req: Request, res: Response) => {
       where,
       include: {
         vehicle: true,
+        assignee: { select: { id: true, name: true } },
         driver: {
           include: {
             user: { select: { name: true, email: true } }
@@ -130,8 +131,8 @@ const recordSafetyEvent = async (req: Request, res: Response) => {
 const updateSafetyEvent = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { status, notes } = req.body;
-    const allowedStatuses = ['OPEN', 'ACKNOWLEDGED', 'RESOLVED'];
+    const { status, notes, assigneeId } = req.body;
+    const allowedStatuses = ['OPEN', 'ACKNOWLEDGED', 'RESOLVED', 'ARCHIVED'];
 
     const data: any = {};
     if (status !== undefined) {
@@ -140,10 +141,16 @@ const updateSafetyEvent = async (req: Request, res: Response) => {
         return res.status(400).json({ error: `Invalid status. Allowed: ${allowedStatuses.join(', ')}` });
       }
       data.status = normalized;
-      data.resolvedAt = normalized === 'RESOLVED' ? new Date() : null;
+      if (normalized !== 'ARCHIVED') data.resolvedAt = normalized === 'RESOLVED' ? new Date() : null; // archiving keeps the date
     }
     if (notes !== undefined) {
       data.notes = String(notes);
+    }
+
+    if (assigneeId !== undefined) {
+      const person = assigneeId && (await prisma.user.findUnique({ where: { id: String(assigneeId) }, select: { role: true } }));
+      if (assigneeId && !STAFF.includes(person?.role)) return res.status(400).json({ error: 'Assign to a manager or admin' });
+      data.assigneeId = assigneeId || null;
     }
 
     const updated = await prisma.driverSafetyEvent.update({
@@ -151,6 +158,7 @@ const updateSafetyEvent = async (req: Request, res: Response) => {
       data,
       include: {
         vehicle: true,
+        assignee: { select: { id: true, name: true } },
         driver: { include: { user: { select: { name: true, email: true } } } },
         trip: { select: { origin: true, destination: true } }
       }
@@ -169,6 +177,7 @@ const exportSafetyEventsCsv = async (_req: Request, res: Response) => {
     const events = await prisma.driverSafetyEvent.findMany({
       include: {
         vehicle: true,
+        assignee: { select: { name: true } },
         driver: { include: { user: { select: { name: true } } } },
         trip: { select: { origin: true, destination: true } }
       },
@@ -194,6 +203,7 @@ const exportSafetyEventsCsv = async (_req: Request, res: Response) => {
       'DriverName',
       'Origin',
       'Destination',
+      'AssignedTo',
       'Notes',
       'ResolvedAt'
     ];
@@ -212,6 +222,7 @@ const exportSafetyEventsCsv = async (_req: Request, res: Response) => {
         ev.driver?.user?.name || '',
         ev.trip?.origin || '',
         ev.trip?.destination || '',
+        ev.assignee?.name || '',
         ev.notes || '',
         ev.resolvedAt ? new Date(ev.resolvedAt).toISOString() : ''
       ]

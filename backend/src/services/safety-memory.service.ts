@@ -41,7 +41,7 @@ export class SafetyMemoryService {
       profile = {
         driverId: id,
         cumulativeStrainCount: Math.max(0, strainCount),
-        sessionStartTime: Date.now() - 3.2 * 3600 * 1000, // 3.2 hours active
+        sessionStartTime: driverId ? Date.now() : Date.now() - 3.2 * 3600 * 1000, // since we began watching; the test profile starts mid-shift
         averageRecoveryWindowSec: 3.5
       };
 
@@ -61,6 +61,12 @@ export class SafetyMemoryService {
       profile.cumulativeStrainCount += 1;
       profile.lastIncidentTimestamp = Date.now();
     }
+  }
+
+  /** A new trip starts a new session. */
+  public static startSession(driverId?: string) {
+    const profile = driverId && this.memoryCache.get(driverId);
+    if (profile) profile.sessionStartTime = Date.now();
   }
 
   /**

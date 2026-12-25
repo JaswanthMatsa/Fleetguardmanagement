@@ -8,6 +8,20 @@ export const signOut = () => {
   if (window.location.pathname !== '/login') window.location.href = '/login';
 };
 
+/** Renews a session that is more than six hours old, so a long shift is never signed out mid-trip. */
+export const keepSignedIn = async () => {
+  const token = localStorage.getItem('token');
+  if (!token) return;
+  try {
+    const { iat } = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (Date.now() / 1000 - iat < 6 * 3600) return;
+    const { data } = await api.post('/auth/refresh');
+    if (localStorage.getItem('token') !== token) return; // signed out or switched user meanwhile
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('user', JSON.stringify(data.user));
+  } catch { /* offline: try again later */ }
+};
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) config.headers.Authorization = `Bearer ${token}`;

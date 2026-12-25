@@ -8,6 +8,7 @@ import { label, place, short, TONES } from '../lib/format';
 import { AdasCameraFeed } from '../components/AdasCameraFeed';
 import { MapTracker, type LatLng, type Zone } from '../components/MapTracker';
 import { RouteLine } from '../components/Trace';
+import { StopHint } from '../components/StopHint';
 import { BandCard, HeadroomCard, ResponseCard, RiskCard } from '../components/Safety';
 import { DemoStory } from '../components/DemoStory';
 import { TripModal } from '../components/TripModal';
@@ -20,7 +21,7 @@ const LiveTracking = () => {
   const vehicles = useVehicles();
   const [params, setParams] = useSearchParams();
   const plate = params.get('v') || (vehicles.find((v) => v.driverId) ?? vehicles[0])?.plateNumber || '';
-  const { telemetry: t, safety, alert } = useVehicleLive(plate);
+  const { telemetry: t, safety, alert, stop } = useVehicleLive(plate);
   const [route, setRoute] = useState<[number, number][]>();
   const [planning, setPlanning] = useState(false);
   const [demo, setDemo] = useState('NORMAL');
@@ -129,8 +130,9 @@ const LiveTracking = () => {
             </form>
           )}
           <div className="relative min-h-80 flex-1 lg:min-h-0">
-            <MapTracker latitude={t?.latitude} longitude={t?.longitude} heading={t?.heading} route={route} warn={safety?.cognitiveHeadroom.macroState === 'ADVISORY_ACTIVE'} zones={zones} draft={draft} onPoint={(p) => setDraft((d) => [...(d ?? []), p])} />
+            <MapTracker latitude={t?.latitude} longitude={t?.longitude} heading={t?.heading} stop={stop} route={route} warn={safety?.cognitiveHeadroom.macroState === 'ADVISORY_ACTIVE'} zones={zones} draft={draft} onPoint={(p) => setDraft((d) => [...(d ?? []), p])} />
           </div>
+          {stop && driving && <div aria-label="Safe stop" className="flex items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-3 shadow-card"><span className="text-sm text-muted">Safe stop</span><StopHint stop={stop} className="min-w-0 text-lg" /></div>}
           <div className="grid items-center gap-x-8 gap-y-4 rounded-2xl bg-surface p-5 shadow-card xl:grid-cols-[auto_1fr]">
             <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
               <p className="display text-6xl font-semibold leading-none">{t ? Math.round(t.speed) : '—'}<span className="ml-1.5 text-[1rem] font-sans font-normal text-muted">km/h</span></p>
@@ -142,7 +144,7 @@ const LiveTracking = () => {
           </div>
         </div>
         <div className="min-w-0 space-y-4">
-          <AdasCameraFeed driving={driving} notify={notify} />
+          <AdasCameraFeed driving={driving} blinks={safety?.blinks} driverId={t?.driverId} notify={notify} />
           <HeadroomCard data={safety?.cognitiveHeadroom} />
         </div>
       </div>

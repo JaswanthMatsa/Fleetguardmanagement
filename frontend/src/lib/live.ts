@@ -6,6 +6,7 @@ export interface Telemetry {
   vehicleId: string;
   plateNumber: string;
   tripId?: string;
+  driverId?: string;
   driverName?: string;
   originName?: string;
   destinationName?: string;
@@ -61,7 +62,11 @@ export interface Band { heartRate: number | null; usual: number | null; still: b
 
 export interface CoDriver { state: 'asking' | 'answered' | 'no_answer'; id: number; secondsLeft: number; answeredSec: number | null; quiet: boolean }
 
+export interface Blinks { state: 'learning' | 'usual' | 'slow'; learned: number; need: number; ms: number | null; usualMs: number | null }
+export interface Stop { name: string; kind: 'REST' | 'FUEL' | 'TOWN'; latitude: number; longitude: number; km: number }
+
 export interface Safety {
+  blinks?: Blinks | null;
   coDriver?: CoDriver | null;
   band?: Band | null;
   vehicleId: string;
@@ -76,10 +81,11 @@ interface State {
   safety: Record<string, Safety>;
   alert: Alert | null; // latest, any vehicle
   alerts: Record<string, Alert>; // latest per vehicle, so one truck never hides another's
+  stops: Record<string, Stop | null>; // where to rest next, by vehicle id
 }
 
 /** One socket for the whole app. Updates arrive at 10 Hz per vehicle and are flushed to React 5 times a second. */
-let state: State = { connected: false, telemetry: {}, safety: {}, alert: null, alerts: {} };
+let state: State = { connected: false, telemetry: {}, safety: {}, alert: null, alerts: {}, stops: {} };
 let pending: State = state;
 let timer: number | undefined;
 let socket: Socket | null = null;
@@ -112,6 +118,7 @@ const connect = () => {
     const id = Object.values(pending.telemetry).find((t) => t.plateNumber === s.vehicleId)?.vehicleId ?? s.vehicleId;
     update({ safety: { ...pending.safety, [id]: s } });
   });
+  socket.on('stop:update', (m: { vehicleId: string; stop: Stop | null }) => update({ stops: { ...pending.stops, [m.vehicleId]: m.stop } }));
   socket.on('safety:alert', (alert: Alert) =>
     update({ alert, alerts: alert.vehicleId ? { ...pending.alerts, [alert.vehicleId]: alert } : pending.alerts }));
 };
@@ -128,7 +135,7 @@ export const useLiveConnection = () =>
       if (--users === 0) {
         socket?.disconnect();
         socket = null;
-        pending = { connected: false, telemetry: {}, safety: {}, alert: null, alerts: {} };
+        pending = { connected: false, telemetry: {}, safety: {}, alert: null, alerts: {}, stops: {} };
         update({});
       }
     };
@@ -145,13 +152,14 @@ export const useLive = () => useSyncExternalStore(subscribe, () => state);
 
 /** Live data for one vehicle, by plate or id. Undefined until the server has sent something. */
 export const useVehicleLive = (key?: string) => {
-  const { connected, telemetry, safety, alerts } = useLive();
+  const { connected, telemetry, safety, alerts, stops } = useLive();
   const t = Object.values(telemetry).find((x) => x.plateNumber === key || x.vehicleId === key);
   const id = t?.vehicleId;
   return {
     connected,
     telemetry: t,
     safety: id ? safety[id] : undefined,
-    alert: (id && alerts[id]) || null
+    alert: (id && alerts[id]) || null,
+    stop: (id && stops[id]) || null
   };
 };

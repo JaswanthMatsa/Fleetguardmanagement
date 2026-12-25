@@ -6,6 +6,7 @@ import { SafetyMemoryService } from './safety-memory.service';
 import { ForecastEngine } from './forecast.engine';
 import { WorkloadGateService } from './workload-gate.service';
 import { CoDriverService, CoDriverState } from './codriver.service';
+import { BlinkFeed, BlinkService, BlinkState } from './blink.service';
 import { BandService, BandState } from './band.service';
 import { MacroFatigueService } from './macro-fatigue.service';
 import { FORECAST_INTERVENTION_POLICY } from '../config/forecast.policy';
@@ -22,6 +23,7 @@ export interface FullSafetyAssessment {
   recoveryState: RecoverySessionState;
   band: BandState | null;
   coDriver: CoDriverState | null;
+  blinks: BlinkState | null;
   mlRisk: {
     riskProbability: number;
     riskScorePct: number;
@@ -50,7 +52,8 @@ export class InterventionEngine {
     tripId?: string,
     timestampMs: number = Date.now(),
     macroCouplingEnabled = true,
-    faceValid = true
+    faceValid = true,
+    camera?: { pitch?: number; blinks?: BlinkFeed }
   ): Promise<FullSafetyAssessment> {
     // 1. Fetch driver memory (session hours, cumulative strain)
     const memory = await SafetyMemoryService.getDriverMemory(driverId);
@@ -61,6 +64,7 @@ export class InterventionEngine {
       vehicleId,
       ear,
       mar,
+      pitch: camera?.pitch,
       faceValid,
       speed
     }, timestampMs);
@@ -158,6 +162,13 @@ export class InterventionEngine {
       cognitiveHeadroom.voiceNote = MACRO_FATIGUE_POLICY.voiceNote;
     }
 
+    // Slower blinks than this driver's own usual: a gentle early warning, and nothing stronger.
+    const blinks = BlinkService.update(driverId, camera?.blinks, timestampMs);
+    if (blinks?.state === 'slow' && cognitiveHeadroom.recommendedIntervention === 'NONE' && !cognitiveHeadroom.isSuppressed && !cognitiveHeadroom.forecast_delayed) {
+      cognitiveHeadroom.recommendedIntervention = 'LEVEL_1_VISUAL';
+      cognitiveHeadroom.modulatedStage = Math.max(cognitiveHeadroom.modulatedStage, 1);
+    }
+
     // The wrist band can strengthen a warning, never start one.
     const band = BandService.apply(vehicleId, cognitiveHeadroom, timestampMs);
 
@@ -251,6 +262,7 @@ export class InterventionEngine {
       recoveryState,
       band,
       coDriver,
+      blinks,
       mlRisk,
       timestamp: new Date().toISOString()
     };

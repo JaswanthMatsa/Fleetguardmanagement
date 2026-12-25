@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Activity, AlertTriangle, BrainCircuit, Gauge, LayoutDashboard, LogOut, Map, Menu, Route, Settings, ShieldCheck, Sliders, Truck, Users } from 'lucide-react';
 import { Horizon, Scene } from '../components/Scene';
+import { keepSignedIn } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useLive, useLiveConnection } from '../lib/live';
 import { label, short } from '../lib/format';
@@ -27,6 +28,7 @@ export const DashboardLayout = () => {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => { void keepSignedIn(); const t = setInterval(keepSignedIn, 15 * 60_000); return () => clearInterval(t); }, []);
 
   return (
     <div className="flex h-dvh overflow-hidden">

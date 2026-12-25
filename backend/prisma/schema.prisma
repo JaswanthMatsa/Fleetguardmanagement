@@ -20,6 +20,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   driver Driver?
+  incidents DriverSafetyEvent[]
 }
 
 model Driver {
@@ -41,6 +42,17 @@ model Driver {
   recoveryEvents     RecoveryEvent[]
   forecastLogs       ForecastLog[]
   fitnessChecks      FitnessCheck[]
+  blinks             DriverBlinks?
+}
+
+/// How long this driver's blinks usually last, as a running count, mean and spread (milliseconds).
+model DriverBlinks {
+  driverId  String   @id
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  n         Int
+  mean      Float
+  m2        Float
+  updatedAt DateTime @updatedAt
 }
 
 /// Reaction check taken before a trip.
@@ -147,8 +159,10 @@ model DriverSafetyEvent {
   latitude        Float?
   longitude       Float?
   closureDuration Float?
-  status          String    @default("OPEN") // OPEN, ACKNOWLEDGED, RESOLVED
+  status          String    @default("OPEN") // OPEN, ACKNOWLEDGED, RESOLVED, ARCHIVED
   notes           String?
+  assigneeId      String?
+  assignee        User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
   resolvedAt      DateTime?
   createdAt       DateTime  @default(now())
 

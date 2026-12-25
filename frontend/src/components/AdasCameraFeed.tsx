@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Moon, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
+import { Moon, RotateCcw, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import api, { errorText } from '../services/api';
+import type { Blinks } from '../lib/live';
 import { chime, unlock } from '../lib/chime';
 import type { Tone } from '../lib/format';
 import { Badge, Button, Card } from './ui';
@@ -8,7 +9,7 @@ import { Badge, Button, Card } from './ui';
 interface Status { edge_worker_status?: string; camera_active?: boolean; current_stage?: number; ear?: number; face_detected?: boolean; drowsiness_injected?: boolean }
 const STAGES: [string, Tone][] = [['Attentive', 'good'], ['Distracted', 'warn'], ['Drowsy', 'warn'], ['Asleep', 'bad']];
 
-export const AdasCameraFeed = ({ driving, notify }: { driving: boolean; notify: (t: string, tone?: Tone) => void }) => {
+export const AdasCameraFeed = ({ driving, blinks, driverId, notify }: { driving: boolean; blinks?: Blinks | null; driverId?: string; notify: (t: string, tone?: Tone) => void }) => {
   const [s, setS] = useState<Status | null>(null);
   const [sound, setSound] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,6 +43,9 @@ export const AdasCameraFeed = ({ driving, notify }: { driving: boolean; notify: 
     setBusy(true);
     try { await api.post(path, body); setStreamKey((k) => k + 1); } catch (e) { notify(errorText(e), 'bad'); } finally { setBusy(false); }
   };
+  const relearn = async () => {
+    try { await api.delete(`/drivers/${driverId}/blinks`); notify('Learning again'); } catch (e) { notify(errorText(e), 'bad'); }
+  };
   const [text, tone] = STAGES[stage];
 
   return (
@@ -56,6 +60,15 @@ export const AdasCameraFeed = ({ driving, notify }: { driving: boolean; notify: 
         <Button disabled={!on || s.drowsiness_injected} icon={<Moon />} aria-label="Test drowsiness alert" title="Test drowsiness alert" onClick={() => send('/adas/inject_drowsiness', { duration: 5 })} />
         <Button aria-pressed={sound} icon={sound ? <Volume2 /> : <VolumeX />} aria-label="Alert sound" title="Alert sound" onClick={() => { unlock(); setSound(!sound); }} />
       </div>
+      {on && blinks && (
+        <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-sm">
+          <span className="text-muted">Blinks</span>
+          <span className="flex items-center gap-1">
+            <Badge tone={blinks.state === 'slow' ? 'warn' : blinks.state === 'usual' ? 'good' : 'mute'}>{blinks.state === 'learning' ? `Learning ${blinks.learned}/${blinks.need}` : `${blinks.state === 'slow' ? 'Slower than usual' : 'Usual'}${blinks.ms ? ` · ${blinks.ms} ms` : ''}`}</Badge>
+            <button type="button" aria-label="Learn again" title="Learn again" onClick={relearn} className="-mr-2 rounded-lg p-2 text-muted hover:text-ink"><RotateCcw className="size-4" /></button>
+          </span>
+        </div>
+      )}
     </Card>
   );
 };
