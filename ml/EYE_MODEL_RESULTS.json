@@ -1,0 +1,57 @@
+{
+  "unseen_people_infrared_MRL": {
+    "people_trained": 22,
+    "people_tested": 7,
+    "photos_tested": 14455,
+    "closed_caught": 0.932,
+    "open_correct": 0.995,
+    "accuracy": 0.964,
+    "worst_person": 0.936,
+    "with_glasses": 0.941
+  },
+  "unseen_faces_colour_CEW": {
+    "faces": 2401,
+    "face_not_found": 22,
+    "before_fixed_ear_0.22": {
+      "closed_caught": 0.996,
+      "open_correct": 0.828,
+      "accuracy": 0.912,
+      "accuracy_95ci": [
+        0.901,
+        0.922
+      ]
+    },
+    "ear_with_tuned_threshold": {
+      "closed_caught": 0.951,
+      "open_correct": 0.957,
+      "accuracy": 0.954,
+      "accuracy_95ci": [
+        0.946,
+        0.962
+      ]
+    },
+    "network_alone": {
+      "closed_caught": 0.827,
+      "open_correct": 0.995,
+      "accuracy": 0.911,
+      "accuracy_95ci": [
+        0.9,
+        0.922
+      ]
+    },
+    "final_combined": {
+      "closed_caught": 0.967,
+      "open_correct": 0.973,
+      "accuracy": 0.97,
+      "accuracy_95ci": [
+        0.963,
+        0.976
+      ]
+    }
+  },
+  "limits": [
+    "Tests whether eyes are open or closed, not whether someone is drowsy.",
+    "Still photos, not video from a moving cab.",
+    "CEW open and closed photos come from different sources; only three weights were fitted on it, on other faces than those scored."
+  ]
+}

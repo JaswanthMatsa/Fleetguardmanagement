@@ -43,6 +43,7 @@ from shared.feature_primitives import (
     RIGHT_EYE,
     MOUTH_OUTER,
 )
+from shared.eye_state import ClosureTimer, EyeState
 
 # Ensure utf-8 output on Windows
 if sys.platform == "win32":
@@ -90,7 +91,6 @@ class EdgeWorkerState:
         self.yaw = 0.0
         self.roll = 0.0
         self.face_detected = True
-        self.closure_start_time: Optional[float] = None
         self.closure_duration = 0.0
         self.yawn_start_time: Optional[float] = None
         self.current_stage = 0
@@ -103,6 +103,8 @@ class EdgeWorkerState:
         self.injected_until = 0.0
         self.ear_threshold = 0.22
         self.closure_warning_sec = 1.5
+        self.closed_prob: Optional[float] = None  # from the eye model; None = fall back to EAR
+        self.timer = ClosureTimer()
 
         # Frame buffers
         self.latest_frame: Optional[np.ndarray] = None
@@ -111,6 +113,21 @@ class EdgeWorkerState:
         self.running = True
 
 state = EdgeWorkerState()
+
+try:
+    _EYES = EyeState(_ML_DIR / "models")
+    print("[EdgeWorker] Eye model loaded")
+except Exception as e:
+    _EYES = None
+    print(f"[EdgeWorker] Eye model unavailable, using the EAR threshold: {e}")
+
+
+def eyes_closed() -> bool:
+    if state.closed_prob is None:
+        return state.ear < state.ear_threshold
+    # The EAR slider in Settings still works: raising it makes the model quicker to say "closed".
+    return state.closed_prob > min(0.85, max(0.15, 0.5 - (state.ear_threshold - 0.22) * 3))
+
 
 # Initialize MediaPipe FaceLandmarker (478-point facial mesh) with Haar fallback
 _MODEL_PATH = _ML_DIR / "models" / "face_landmarker.task"
@@ -129,7 +146,7 @@ try:
             min_face_detection_confidence=0.4,
             min_face_presence_confidence=0.4,
             min_tracking_confidence=0.4,
-            output_face_blendshapes=False,
+            output_face_blendshapes=True,
         )
         _LANDMARKER = vision.FaceLandmarker.create_from_options(_opts)
         print(f"[EdgeWorker] MediaPipe 478-Point FaceLandmarker initialized from {_MODEL_PATH}")
@@ -291,7 +308,7 @@ def draw_futuristic_hud(frame: np.ndarray) -> np.ndarray:
     y_pos = h - 14
 
     # EAR Meter
-    ear_color = (0, 220, 130) if state.ear >= state.ear_threshold else (40, 70, 255)
+    ear_color = (40, 70, 255) if eyes_closed() else (0, 220, 130)
     cv2.putText(out, f"EAR: {state.ear:.3f}", (col1_x, y_pos),
                 cv2.FONT_HERSHEY_DUPLEX, 0.5, ear_color, 1, cv2.LINE_AA)
 
@@ -338,7 +355,6 @@ def video_capture_loop():
             state.state = "STANDBY"
             state.ear = 0.30
             state.mar = 0.14
-            state.closure_start_time = None
             state.closure_duration = 0.0
             state.face_detected = False
             state.drowsiness_injected = False
@@ -390,6 +406,12 @@ def video_capture_loop():
 
                         raw_ear = bilateral_ear(landmarks)
                         raw_mar = compute_mar(landmarks, MOUTH_OUTER)
+                        if _EYES is not None and mp_result.face_blendshapes:
+                            shapes = {c.category_name: c.score for c in mp_result.face_blendshapes[0]}
+                            blink = (shapes.get("eyeBlinkLeft", 0.0) + shapes.get("eyeBlinkRight", 0.0)) / 2
+                            state.closed_prob = _EYES.closed(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), landmarks, raw_ear, blink)
+                        else:
+                            state.closed_prob = None
                         pitch, yaw, roll = head_pose_euler(landmarks, fw, fh)
 
                         # Responsive EMA so intentional eye closure crosses 0.22 immediately
@@ -404,7 +426,7 @@ def video_capture_loop():
                         ys = [int(p[1]) for p in landmarks]
                         x1, y1 = max(0, min(xs) - 10), max(0, min(ys) - 10)
                         x2, y2 = min(fw, max(xs) + 10), min(fh, max(ys) + 10)
-                        box_color = (0, 220, 130) if state.ear >= 0.22 else (40, 70, 255)
+                        box_color = (40, 70, 255) if eyes_closed() else (0, 220, 130)
                         cv2.rectangle(frame, (x1, y1), (x2, y2), box_color, 1)
 
                         # Corner accents
@@ -415,7 +437,7 @@ def video_capture_loop():
                         cv2.line(frame, (x2, y1), (x2, y1 + cl), box_color, 3)
 
                         # Draw 6-point eye contours & mouth landmarks
-                        eye_dot_color = (0, 255, 180) if state.ear >= 0.22 else (0, 60, 255)
+                        eye_dot_color = (0, 60, 255) if eyes_closed() else (0, 255, 180)
                         for idx in LEFT_EYE + RIGHT_EYE:
                             px, py = int(landmarks[idx][0]), int(landmarks[idx][1])
                             cv2.circle(frame, (px, py), 2, eye_dot_color, -1)
@@ -426,13 +448,13 @@ def video_capture_loop():
                     detected_with_mp = False
 
             if not detected_with_mp:
+                state.closed_prob = None
                 if _LANDMARKER is not None:
                     # FaceLandmarker found no face in frame -> standby
                     state.face_detected = False
                     if not state.drowsiness_injected:
                         state.ear = 0.30
                         state.mar = 0.14
-                        state.closure_start_time = None
                         state.closure_duration = 0.0
                 else:
                     # Cascade fallback only when FaceLandmarker model is absent
@@ -455,23 +477,23 @@ def video_capture_loop():
                         if not state.drowsiness_injected:
                             state.ear = 0.30
                             state.mar = 0.14
-                            state.closure_start_time = None
                             state.closure_duration = 0.0
 
         # Injected override
+        if state.is_synthetic:
+            state.closed_prob = None
         if state.drowsiness_injected:
+            state.closed_prob = None
             state.ear = 0.11
             state.mar = 0.16
 
         # Evaluate Eyelid Closure Timing & ADAS Safety Stages
         now = time.time()
-        if (state.face_detected or state.is_synthetic or state.drowsiness_injected) and state.ear < state.ear_threshold:
-            if state.closure_start_time is None:
-                state.closure_start_time = now
-            state.closure_duration = now - state.closure_start_time
+        if state.face_detected or state.is_synthetic or state.drowsiness_injected:
+            state.closure_duration = state.timer.update(now, eyes_closed())
         else:
-            state.closure_start_time = None
-            state.closure_duration = max(0.0, state.closure_duration - 0.25)
+            state.timer.reset()
+            state.closure_duration = 0.0
 
         # Stage classification
         if state.drowsiness_injected:
@@ -537,6 +559,7 @@ def get_adas_status():
         "stage_label": state.stage_label,
         "state": state.state,
         "ear": round(state.ear, 3),
+        "eyes_closed_probability": None if state.closed_prob is None else round(state.closed_prob, 3),
         "mar": round(state.mar, 3),
         "pitch": round(state.pitch, 1),
         "yaw": round(state.yaw, 1),
@@ -585,7 +608,6 @@ def toggle_camera(body: CameraToggleRequest = CameraToggleRequest()):
         state.current_stage = 0
         state.stage_label = "STAGE 0: CAMERA STANDBY"
         state.state = "STANDBY"
-        state.closure_start_time = None
         state.closure_duration = 0.0
         state.drowsiness_injected = False
         state.face_detected = False
@@ -618,7 +640,6 @@ def inject_drowsiness(body: DrowsinessInjectRequest = DrowsinessInjectRequest())
 def reset_drowsiness():
     state.drowsiness_injected = False
     state.injected_until = 0.0
-    state.closure_start_time = None
     state.closure_duration = 0.0
     return {"status": "ok", "injected": False}
 

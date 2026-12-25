@@ -2,7 +2,7 @@
 
 FleetGuard AI is an end-to-end fleet operations and proactive driver-safety platform combining a React dashboard, a Node.js/Express API, real-time 10 Hz vehicle telemetry, a MediaPipe 478-point Edge ADAS webcam worker, and a FastAPI ML predictive risk microservice. The repository also includes an ML evaluation/calibration workspace (`ml/`) for real-world dataset benchmarking.
 
-> **Project status:** The full stack runs locally or with Docker Compose + PostgreSQL. The live risk model is trained on **synthetic** data only. A separate blink model was tested on real people ([results](#results-on-real-people)) and is not used for alerts. The video training code (`YawDD`, `UTA-RLDD`, `DMD`) is ready, but the data has to be requested from its owners (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
+> **Project status:** The full stack runs locally or with Docker Compose + PostgreSQL. Eye closure is detected by a [model tested on real people](#eye-model). The accident-risk score is still trained on **synthetic** data only. A separate blink model was tested on real people ([results](#results-on-real-people)) and is not used for alerts. The video training code (`YawDD`, `UTA-RLDD`, `DMD`) is ready, but the data has to be requested from its owners (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
 
 ## What it includes
 
@@ -250,6 +250,23 @@ python ml/src/train_real.py --feature_dir ml/features --label label_drowsy
 ```
 
 Whole subjects are held out, and the report gives AUC with a 95% interval. The live service does not use this model until you review it and choose to.
+
+## Eye model
+
+The camera decides whether the eyes are closed with a trained model (`ml/models/eye_state.onnx`, included). It combines the eye aspect ratio, the face tracker's blink score and a small network that looks at the eye. Alerts depend on this decision.
+
+| Test on people the network never saw | Fixed threshold (before) | Eye model |
+|---|---|---|
+| CEW, 2,401 faces: accuracy | 91.2% | **97.0%** (96.3 to 97.6) |
+| CEW: open eyes wrongly called closed | 17.2% | **2.7%** |
+| CEW: closed eyes missed | 0.4% | 3.3% |
+| MRL infrared, 7 people, 14,455 photos: accuracy | not measured | 96.4% (network alone) |
+
+Accuracy is the average of the two classes. A better-tuned fixed threshold alone reaches 95.4%, so the model removes about a third of the errors that remain. These are still photos, and the test is "eyes open or closed", **not** "drowsy or not". Full numbers: [ml/EYE_MODEL_RESULTS.json](ml/EYE_MODEL_RESULTS.json).
+
+In video, a closure survives up to 0.2 s of misread frames instead of restarting. Without the model file the worker falls back to the threshold.
+
+To retrain (downloads about 800 MB): `pip install torch onnx onnxscript`, then `python ml/src/train_eyes.py`. Quick check: `python ml/test_eye_state.py`. The MRL and CEW datasets are for research use, so check their terms before any commercial use.
 
 ## Results on real people
 
