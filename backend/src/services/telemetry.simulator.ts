@@ -479,8 +479,11 @@ export class TelemetrySimulator {
           state.speed,
           state.tripId
         )
-                    // A rehearsal must not text or email anyone.
-          .then((a) => state.scenarioMode !== 'STORY' && AlertDispatchService.fromAssessment(a, state.plateNumber, state.driverName))
+          .then((a) => {
+            const rehearsal = state.scenarioMode === 'STORY'; // must not text, email or record anything
+            if (a.coDriver?.missed) this.reportNoAnswer(state, payload, rehearsal);
+            if (!rehearsal) AlertDispatchService.fromAssessment(a, state.plateNumber, state.driverName);
+          })
           .catch(() => {});
       }
 
@@ -510,6 +513,19 @@ export class TelemetrySimulator {
   /**
    * Finds state by vehicle ID or plateNumber
    */
+  private static reportNoAnswer(state: SimulatedVehicleState, at: LiveTelemetryPayload, rehearsal: boolean) {
+    const event = { vehicleId: state.vehicleId, driverId: state.driverId, eventType: 'NO_RESPONSE', severity: 'CRITICAL' as const, stage: 3 };
+    emitSafetyAlert({ ...event, timestamp: new Date().toISOString(), message: `${state.driverName ?? 'Driver'} (${state.plateNumber}) did not answer the co-driver` }, !rehearsal);
+    if (rehearsal) return;
+    prisma.driverSafetyEvent
+      .create({ data: { ...event, driverId: state.driverId || null, tripId: state.tripId || null, latitude: at.latitude, longitude: at.longitude } })
+      .catch((e) => console.warn('No-answer event not saved:', e.message));
+  }
+
+  public static isDriving(driverId: string) {
+    return [...this.simulatedVehicles.values()].some((s) => s.driverId === driverId && !s.isPaused && (s.status ?? 'RUNNING') === 'RUNNING');
+  }
+
   public static findState(vehicleIdOrPlate: string): SimulatedVehicleState | undefined {
     return this.simulatedVehicles.get(vehicleIdOrPlate);
   }

@@ -5,6 +5,7 @@ import { RecoveryEngine, RecoverySessionState } from './recovery.engine';
 import { SafetyMemoryService } from './safety-memory.service';
 import { ForecastEngine } from './forecast.engine';
 import { WorkloadGateService } from './workload-gate.service';
+import { CoDriverService, CoDriverState } from './codriver.service';
 import { BandService, BandState } from './band.service';
 import { MacroFatigueService } from './macro-fatigue.service';
 import { FORECAST_INTERVENTION_POLICY } from '../config/forecast.policy';
@@ -20,6 +21,7 @@ export interface FullSafetyAssessment {
   cognitiveHeadroom: CognitiveStateResult;
   recoveryState: RecoverySessionState;
   band: BandState | null;
+  coDriver: CoDriverState | null;
   mlRisk: {
     riskProbability: number;
     riskScorePct: number;
@@ -159,6 +161,10 @@ export class InterventionEngine {
     // The wrist band can strengthen a warning, never start one.
     const band = BandService.apply(vehicleId, cognitiveHeadroom, timestampMs);
 
+    // Logs keep the engine's own decision, so answering a question never changes the measured warning results.
+    const engineAction = cognitiveHeadroom.recommendedIntervention;
+    const coDriver = CoDriverService.apply(vehicleId, cognitiveHeadroom, rawStage, timestampMs);
+
     // 3. Evaluate Dynamic Recovery Window (T_rec) & Anti-Flapping
     const recoveryState = RecoveryEngine.updateRecoveryState(
       vehicleId,
@@ -244,6 +250,7 @@ export class InterventionEngine {
       cognitiveHeadroom,
       recoveryState,
       band,
+      coDriver,
       mlRisk,
       timestamp: new Date().toISOString()
     };
@@ -269,7 +276,7 @@ export class InterventionEngine {
             forecastConfidence: forecastResult.forecastConfidence,
             forecastActive: forecastResult.forecastActive,
             selectedTier: forecastResult.selectedTier,
-            interventionAction: cognitiveHeadroom.recommendedIntervention,
+            interventionAction: engineAction,
             workloadState: workloadGate.workloadState,
             interventionDelayed: workloadGate.interventionDelayed,
             delayReason: workloadGate.delayReason || null,

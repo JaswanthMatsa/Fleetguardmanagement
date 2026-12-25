@@ -23,7 +23,8 @@
     "report:warning": "ts-node src/tools/warning-report.ts",
     "set-password": "ts-node src/tools/set-password.ts",
     "test:warning": "ts-node src/test/warning.test.ts",
-    "test:band": "ts-node src/test/band.test.ts"
+    "test:band": "ts-node src/test/band.test.ts",
+    "test:codriver": "ts-node src/test/codriver.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",

@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { ENV } from '../config/env';
 import { verifyToken } from '../middleware/auth.middleware';
 import { STAFF } from '../middleware/rbac.middleware';
+import { CoDriverService } from '../services/codriver.service';
 import { AlertDispatchService } from '../services/alert-dispatch.service';
 
 const prisma = new PrismaClient();
@@ -78,8 +79,18 @@ export const setupSocketIO = (server: HttpServer): Server => {
         io.to(FLEET_ROOM).to(`vehicle-${assessment?.vehicleId}`).emit('safety:state:update', assessment);
       });
     } else if (role === 'DRIVER') {
-      const ids = await vehiclesForDriver(id).catch(() => []);
-      socket.join(ids.map((v) => `vehicle-${v}`));
+      // Registered before the lookup so a quick first message is not lost.
+      const own = vehiclesForDriver(id).catch((): string[] => []);
+      const mine = async (v: unknown) => typeof v === 'string' && (await own).includes(v);
+      socket.on('codriver:ready', async (m: any) => {
+        if ((await mine(m?.vehicleId)) && socket.connected) CoDriverService.setReady(m.vehicleId, socket.id, m.on === true);
+      });
+      socket.on('codriver:answer', async (m: any, reply: unknown) => {
+        const ok = (await mine(m?.vehicleId)) && CoDriverService.answer(m.vehicleId, Number(m.id));
+        if (typeof reply === 'function') reply(ok);
+      });
+      socket.on('disconnect', () => CoDriverService.screenGone(socket.id));
+      socket.join((await own).map((v) => `vehicle-${v}`));
     }
   });
 
@@ -99,7 +110,7 @@ const emitForVehicle = (event: string, vehicleId: string | undefined, payload: u
 export const emitTelemetryUpdate = (telemetry: LiveTelemetryPayload) =>
   emitForVehicle('telemetry:update', telemetry.vehicleId, telemetry);
 
-export const emitSafetyAlert = (alert: SafetyAlertPayload) => {
+export const emitSafetyAlert = (alert: SafetyAlertPayload, dispatch = true) => {
   emitForVehicle('safety:alert', alert.vehicleId, alert);
-  AlertDispatchService.fromAlert(alert);
+  if (dispatch) AlertDispatchService.fromAlert(alert);
 };

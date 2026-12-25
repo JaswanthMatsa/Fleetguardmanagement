@@ -40,6 +40,23 @@ model Driver {
   interventionEvents InterventionEvent[]
   recoveryEvents     RecoveryEvent[]
   forecastLogs       ForecastLog[]
+  fitnessChecks      FitnessCheck[]
+}
+
+/// Reaction check taken before a trip.
+model FitnessCheck {
+  id          String   @id @default(uuid())
+  driverId    String
+  driver      Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  result      String // READY, TIRED, REDO
+  medianMs    Int
+  usualMs     Int?
+  lapses      Int
+  falseStarts Int
+  shown       Int
+  createdAt   DateTime @default(now())
+
+  @@index([driverId, createdAt])
 }
 
 model Vehicle {

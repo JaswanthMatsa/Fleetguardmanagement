@@ -1,19 +1,25 @@
 import crypto from 'crypto';
 import { Router, Request, Response } from 'express';
-import { adminOnly, staffOnly, staffOrMaintenance } from '../middleware/rbac.middleware';
+import { adminOnly, requireRole, STAFF, staffOnly, staffOrMaintenance } from '../middleware/rbac.middleware';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import type { AuthRequest } from '../middleware/auth.middleware';
+import { fitnessSchema, judge } from '../services/fitness.service';
+import { TelemetrySimulator } from '../services/telemetry.simulator';
 
 const router = Router();
 const prisma = new PrismaClient();
 
 // GET /api/drivers
-router.get('/', staffOrMaintenance, async (_req: Request, res: Response) => {
+router.get('/', staffOrMaintenance, async (req: AuthRequest, res: Response) => {
   try {
+    const seesFitness = STAFF.includes(req.user?.role ?? '');
     const drivers = await prisma.driver.findMany({
       include: {
         user: { select: { name: true, email: true } },
         vehicles: { select: { plateNumber: true, model: true } },
+        // Health-related, so managers only.
+        ...(seesFitness && { fitnessChecks: { orderBy: { createdAt: 'desc' as const }, take: 1, select: { result: true, medianMs: true, usualMs: true, createdAt: true } } }),
         _count: {
           select: { driverSafetyEvents: true, trips: true }
         }
@@ -23,6 +29,24 @@ router.get('/', staffOrMaintenance, async (_req: Request, res: Response) => {
     return res.status(200).json(drivers);
   } catch (error: any) {
     return res.status(500).json({ error: 'Failed to fetch drivers: ' + error.message });
+  }
+});
+
+// POST /api/drivers/me/fitness — the driver's own reaction check, judged here rather than on the phone
+router.post('/me/fitness', requireRole('DRIVER'), async (req: AuthRequest, res: Response) => {
+  try {
+    const parsed = fitnessSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Check not complete' });
+    const driver = await prisma.driver.findUnique({ where: { userId: req.user!.id }, select: { id: true } });
+    if (!driver) return res.status(404).json({ error: 'Driver not found' });
+    if (TelemetrySimulator.isDriving(driver.id)) return res.status(409).json({ error: 'Stop before taking the check' });
+    const past = await prisma.fitnessCheck.findMany({ where: { driverId: driver.id, result: 'READY' }, orderBy: { createdAt: 'desc' }, take: 10, select: { medianMs: true } });
+    const verdict = judge(parsed.data, past.map((p) => p.medianMs));
+    await prisma.fitnessCheck.create({ data: { driverId: driver.id, ...verdict } });
+    return res.status(201).json(verdict);
+  } catch (error: any) {
+    console.error('Fitness check error:', error);
+    return res.status(500).json({ error: 'Could not save the check' });
   }
 });
 

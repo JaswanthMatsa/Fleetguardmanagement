@@ -59,7 +59,10 @@ export interface Factor {
 
 export interface Band { heartRate: number | null; usual: number | null; still: boolean; worn: boolean; battery: number | null; simulated: boolean; agrees: boolean; buzz: 'short' | 'long' | null }
 
+export interface CoDriver { state: 'asking' | 'answered' | 'no_answer'; id: number; secondsLeft: number; answeredSec: number | null; quiet: boolean }
+
 export interface Safety {
+  coDriver?: CoDriver | null;
   band?: Band | null;
   vehicleId: string;
   cognitiveHeadroom: Headroom;
@@ -112,6 +115,10 @@ const connect = () => {
   socket.on('safety:alert', (alert: Alert) =>
     update({ alert, alerts: alert.vehicleId ? { ...pending.alerts, [alert.vehicleId]: alert } : pending.alerts }));
 };
+
+/** Tells the server this cab screen can be heard, so it may ask questions. */
+export const cabReady = (vehicleId: string, on: boolean) => { if (socket?.connected) socket.emit('codriver:ready', { vehicleId, on }); };
+export const cabAnswer = (vehicleId: string, id: number, done: (ok: boolean) => void) => { if (socket?.connected) socket.emit('codriver:answer', { vehicleId, id }, done); };
 
 /** Mounted once by the signed-in layout. */
 export const useLiveConnection = () =>

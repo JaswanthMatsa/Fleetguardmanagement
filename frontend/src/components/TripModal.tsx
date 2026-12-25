@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import api, { errorText } from '../services/api';
 import { INDIAN_CITIES } from '../data/indian-cities';
 import { short } from '../lib/format';
+import { FitBadge, isToday, type Fitness } from './FitCheck';
 import { Button, Modal, Segmented, Select, Slider } from './ui';
 
 const STATES = [...new Set(INDIAN_CITIES.map((c) => c.state))].sort();
@@ -19,7 +20,7 @@ const CitySelect = ({ label, value, onChange }: { label: string; value: string; 
 
 export const TripModal = ({ plate, driverId, onClose, onStarted }: { plate: string; driverId?: string | null; onClose: () => void; onStarted: () => void }) => {
   const [mode, setMode] = useState<'city' | 'corridor'>('city');
-  const [drivers, setDrivers] = useState<{ id: string; user?: { name: string } }[]>([]);
+  const [drivers, setDrivers] = useState<{ id: string; user?: { name: string }; fitnessChecks?: Fitness[] }[]>([]);
   const [corridors, setCorridors] = useState<{ id: string; name: string; distanceKm: number }[]>([]);
   const [driver, setDriver] = useState(driverId ?? '');
   const [from, setFrom] = useState('hyderabad-ts');
@@ -43,6 +44,9 @@ export const TripModal = ({ plate, driverId, onClose, onStarted }: { plate: stri
     return () => ctl.abort();
   }, [from, to]);
 
+  const check = drivers.find((d) => d.id === driver)?.fitnessChecks?.[0];
+  const tired = isToday(check) && check?.result === 'TIRED';
+
   const start = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -64,6 +68,7 @@ export const TripModal = ({ plate, driverId, onClose, onStarted }: { plate: stri
         <Select label="Driver" value={driver} onChange={(e) => setDriver(e.target.value)}>
           {drivers.map((d) => <option key={d.id} value={d.id}>{short(d.user?.name)}</option>)}
         </Select>
+        <div className="flex items-center justify-between text-sm"><span className="text-muted">Fit check</span><FitBadge check={check} /></div>
         <Segmented label="Route type" value={mode} onChange={setMode} options={[{ value: 'city', label: 'Cities' }, { value: 'corridor', label: 'Highway' }]} />
         {mode === 'city' ? (
           <div className="grid grid-cols-2 gap-3"><CitySelect label="From" value={from} onChange={setFrom} /><CitySelect label="To" value={to} onChange={setTo} /></div>
@@ -75,7 +80,7 @@ export const TripModal = ({ plate, driverId, onClose, onStarted }: { plate: stri
         <Slider label="Cruising speed" min={30} max={110} value={speed} display={`${speed} km/h`} onChange={setSpeed} />
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}
         <Button type="submit" kind="primary" busy={busy} disabled={mode === 'city' ? from === to : !corridor} className="w-full">
-          Start{mode === 'city' && route ? ` · ${Math.round(route.distanceKm)} km, ${route.durationHours.toFixed(1)} h` : ''}
+          {tired ? 'Start anyway' : 'Start'}{mode === 'city' && route ? ` · ${Math.round(route.distanceKm)} km, ${route.durationHours.toFixed(1)} h` : ''}
         </Button>
       </form>
     </Modal>

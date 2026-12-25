@@ -3,10 +3,11 @@ import { Plus, Trash2 } from 'lucide-react';
 import api, { errorText } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { label, plural, short, TONES } from '../lib/format';
+import { FitBadge, type Fitness } from '../components/FitCheck';
 import { STAFF } from '../lib/roles';
 import { Badge, Bar, Button, Card, Empty, Field, Modal, Page, SearchBox, useToast } from '../components/ui';
 
-interface Driver { id: string; licenseNumber?: string; safetyRating: number; status: string; user: { name: string; email: string }; vehicles?: { plateNumber: string }[]; _count?: { driverSafetyEvents: number; trips: number } }
+interface Driver { fitnessChecks?: Fitness[]; id: string; licenseNumber?: string; safetyRating: number; status: string; user: { name: string; email: string }; vehicles?: { plateNumber: string }[]; _count?: { driverSafetyEvents: number; trips: number } }
 const BLANK = { name: '', email: '', licenseNumber: '' };
 
 const Drivers = () => {
@@ -56,6 +57,7 @@ const Drivers = () => {
                 <div className="flex justify-between text-xs"><span className="text-muted">Safety score</span><span className="tabular-nums">{Math.round(d.safetyRating)}</span></div>
                 <Bar label="Safety score" value={d.safetyRating} tone={d.safetyRating >= 85 ? 'good' : d.safetyRating >= 70 ? 'warn' : 'bad'} />
               </div>
+              {d.fitnessChecks && <div className="flex items-center justify-between text-xs"><span className="text-muted">Fit check</span><FitBadge check={d.fitnessChecks[0]} /></div>}
               <div className="flex h-8 items-center justify-between text-sm tabular-nums text-ink-2">
                 <span>{plural(d._count?.trips ?? 0, 'trip')}</span>
                 <span className="flex items-center gap-1">

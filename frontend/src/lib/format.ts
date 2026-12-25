@@ -10,7 +10,7 @@ const LABELS: Record<string, string> = {
   IN_PROGRESS: 'On the road', ON_TRIP: 'On trip', OFF_DUTY: 'Off duty', RUNNING: 'Driving', IDLE: 'Idle',
   CRITICAL_STRAIN: 'Critical', OPTIMAL: 'Good', MODERATE: 'Fair', LOW: 'Low',
   DRIVER_DROWSINESS: 'Drowsiness', MICRO_SLEEP: 'Micro-sleep', FLEET_MANAGER: 'Manager', MAINTENANCE_MANAGER: 'Maintenance',
-  ACKNOWLEDGED: 'Seen', ZONE_ENTRY: 'Entered zone', OFF_ROUTE: 'Off route'
+  ACKNOWLEDGED: 'Seen', NO_RESPONSE: 'No answer', READY: 'Ready', TIRED: 'Tired', REDO: 'Redo', ZONE_ENTRY: 'Entered zone', OFF_ROUTE: 'Off route'
 };
 export const label = (s?: string) =>
   s ? LABELS[s] ?? (s.charAt(0) + s.slice(1).toLowerCase()).replace(/_/g, ' ') : '—';
@@ -28,6 +28,7 @@ export const TONES: Record<string, Tone> = {
   RUNNING: 'good', PAUSED: 'warn', COMPLETED: 'mute', IDLE: 'mute', IN_PROGRESS: 'good',
   ACTIVE: 'good', MAINTENANCE: 'warn', STOPPED: 'bad', INACTIVE: 'mute',
   ON_TRIP: 'good', AVAILABLE: 'info', OPEN: 'bad', ACKNOWLEDGED: 'info', RESOLVED: 'good',
+  READY: 'good', TIRED: 'bad', REDO: 'warn',
   CRITICAL: 'bad', WARNING: 'warn', INFO: 'info'
 };
 /** Risk uses LOW for "good", unlike headroom. */

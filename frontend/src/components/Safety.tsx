@@ -105,12 +105,13 @@ const ACTIONS: Record<string, string> = { NONE: 'None', LEVEL_1_VISUAL: 'Visual'
 /** What the system is doing about it, plus a log of each change. */
 export const ResponseCard = ({ data }: { data?: Safety }) => {
   const [log, setLog] = useState<{ id: number; time: string; text: string; tone: Tone }[]>([]);
-  const prev = useRef<{ vehicle?: string; action?: string; delayed?: boolean; declining?: boolean }>({});
+  const prev = useRef<{ talk?: string; vehicle?: string; action?: string; delayed?: boolean; declining?: boolean }>({});
   const ch = data?.cognitiveHeadroom;
 
   useEffect(() => {
     if (!data || !ch) return;
-    const now = { vehicle: data.vehicleId, action: ch.recommendedIntervention, delayed: !!ch.forecast_delayed, declining: !!ch.forecast_active };
+    const cd = data.coDriver;
+    const now = { talk: cd ? `${cd.id}${cd.state}` : undefined, vehicle: data.vehicleId, action: ch.recommendedIntervention, delayed: !!ch.forecast_delayed, declining: !!ch.forecast_active };
     const was = prev.current;
     prev.current = now;
     if (was.vehicle !== now.vehicle) return setLog([]);
@@ -118,6 +119,7 @@ export const ResponseCard = ({ data }: { data?: Safety }) => {
     if (now.declining && !was.declining) added.push({ text: 'Headroom falling', tone: 'warn' });
     if (now.delayed !== was.delayed) added.push(now.delayed ? { text: 'Alert held, driver steering', tone: 'info' } : { text: 'Hold lifted', tone: 'info' });
     if (now.action !== was.action) added.push(now.action === 'NONE' ? { text: 'Alert cleared', tone: 'good' } : { text: `${ACTIONS[now.action]} alert`, tone: now.action === 'LEVEL_3_ACOUSTIC_EMERGENCY' ? 'bad' : 'warn' });
+    if (cd && now.talk !== was.talk) added.push(cd.state === 'asking' ? { text: 'Asked: are you awake?', tone: 'info' } : cd.state === 'answered' ? { text: `Answered in ${cd.answeredSec}s`, tone: 'good' } : { text: 'No answer', tone: 'bad' });
     if (added.length) {
       const time = new Date().toLocaleTimeString();
       setLog((l) => [...added.map((a, i) => ({ ...a, time, id: Date.now() + i })), ...l].slice(0, 6));

@@ -251,6 +251,22 @@ python ml/src/train_real.py --feature_dir ml/features --label label_drowsy
 
 Whole subjects are held out, and the report gives AUC with a 95% interval. The live service does not use this model until you review it and choose to.
 
+## Fit check and co-driver
+
+**Fit check, before a trip.** On the driver's screen, while stopped, tap **Fit check**. For one minute, tap each time the screen turns yellow. The manager sees the result on **Drivers** and when starting a trip; it advises and never blocks. It is modelled on the vigilance test used in sleep research, but it is a screening aid, **not a medical test**. A driver is marked tired if reactions are typically 500 ms or slower, if a fifth of them are, or if they are 20% slower than that driver's own usual (known after three good checks).
+
+**Co-driver, during a trip.** When a warning starts, the driver's screen asks "Are you awake?" aloud. The driver taps anywhere, or presses any key, such as a Bluetooth button. With no answer in 7 seconds, the alarm sounds and the manager is told.
+
+- It asks only while the driver's screen is open with sound on, and waits during hard steering.
+- A tap does not count while the eyes are closed, and never stops an alarm that has another cause.
+- An answer quiets the warning for a minute. The third answer in ten minutes no longer does.
+
+These limits are starting points and **have not been tested on drivers**.
+
+To show it: sign in as a manager in one window and as `rajesh.kumar@fleetguard.ai` in a **private** window. Turn on the speaker in the driver's window, then play **Demo** for KA-01-EQ-9821 on **Live**. Tests: `npm run test:codriver` in `backend/` and in `e2e-tests/`.
+
+Databases created before this feature need one `npx prisma db push` in `backend/`.
+
 ## Wrist band
 
 On **Live**, click **Simulate band**, wait about 20 seconds for it to learn the usual heart rate, then play **Demo**. A real band replaces the simulated one by sending this about once a second, with `ADAS_EDGE_TOKEN`:
