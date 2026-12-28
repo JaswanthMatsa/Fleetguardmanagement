@@ -1,0 +1,6 @@
+{
+  // Static files only, so requests are free and unlimited. public/_headers applies here too.
+  "name": "fleetguard",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}

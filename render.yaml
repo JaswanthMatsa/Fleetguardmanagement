@@ -15,7 +15,7 @@ services:
         generateValue: true
       - key: SEED_PASSWORD # manager and driver demo accounts. Share this one with reviewers.
         generateValue: true
-      - key: FRONTEND_URL # your Cloudflare address, for example https://fleetguard.pages.dev,https://*.fleetguard.pages.dev
+      - key: FRONTEND_URL # your Cloudflare address, for example https://fleetguard.YOUR-SUBDOMAIN.workers.dev
         sync: false
       - key: DATABASE_URL # Neon connection string. Empty: demo data on the temporary disk, rebuilt on every start.
         sync: false

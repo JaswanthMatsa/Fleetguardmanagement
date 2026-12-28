@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  B[Browser<br/>React, Three.js, speech] -- static files, HTTPS --> P[Cloudflare Pages]
+  B[Browser<br/>React, Three.js, speech] -- static files, HTTPS --> P[Cloudflare Workers<br/>static assets]
   B -- "REST and WebSocket, HTTPS" --> N
   subgraph R[Render free web service, one container, 512 MB]
     N[Node: API, sockets,<br/>safety engine, simulator] -- localhost only --> M[Python: LightGBM + TreeSHAP,<br/>BM25 + FAISS, copilot]
@@ -16,7 +16,8 @@ flowchart LR
 
 | Option | Decision | Reason |
 |---|---|---|
-| Cloudflare Pages | Website | 500 builds a month, 20,000 files, own headers |
+| Cloudflare Workers static assets | Website | Free, unlimited requests for static files, own headers, and an address known before the first deployment |
+| Cloudflare Pages | Works too | Nearly the same; the address depends on which names are still free |
 | Render free web service | API and ML | Runs our Docker image with WebSockets, 512 MB. Sleeps after 15 quiet minutes |
 | Neon | Database | 1 GB, and it wakes by itself when queried |
 | Supabase | Works too | 500 MB. Pauses after a quiet week and must be resumed by hand, which is awkward for a demo |
