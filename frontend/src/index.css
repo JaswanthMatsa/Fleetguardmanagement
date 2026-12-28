@@ -56,6 +56,14 @@
   :root { color-scheme: light; accent-color: var(--color-accent); }
   body { background: var(--color-base); color: var(--color-ink); font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
   h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.015em; text-wrap: balance; }
+  /* Indian scripts have marks above and below the line, and joined letters must not be spaced apart. */
+  :root:is(:lang(hi), :lang(mr), :lang(pa), :lang(bn), :lang(ta), :lang(te), :lang(kn)) {
+    --font-sans: 'Figtree Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Gurmukhi Variable', 'Noto Sans Bengali Variable', 'Noto Sans Tamil Variable', 'Noto Sans Telugu Variable', system-ui, sans-serif;
+    --font-display: 'Bricolage Grotesque Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Gurmukhi Variable', 'Noto Sans Bengali Variable', 'Noto Sans Tamil Variable', 'Noto Sans Telugu Variable', system-ui, sans-serif;
+    & :is(h1, h2, h3, .display) { letter-spacing: 0; line-height: 1.3; }
+    & .display:not(h1, h2, h3, .words) { line-height: 1; }
+    & h1 { font-size: clamp(1.9rem, 3.6vw, 3.4rem); }
+  }
   button, select, summary, input[type='range'] { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 }

@@ -5,15 +5,17 @@ import api, { errorText } from '../services/api';
 import { useVehicleLive } from '../lib/live';
 import { unlock } from '../lib/chime';
 import { label, place, short, TONES } from '../lib/format';
+import { t as tr } from '../lib/i18n';
+import { useAlarm } from '../lib/alarm';
 import { AdasCameraFeed } from '../components/AdasCameraFeed';
 import { MapTracker, type LatLng, type Zone } from '../components/MapTracker';
 import { RouteLine } from '../components/Trace';
 import { StopHint } from '../components/StopHint';
-import { BandCard, HeadroomCard, ResponseCard, RiskCard } from '../components/Safety';
+import { BandCard, BlinkCard, HeadroomCard, ResponseCard, RiskCard } from '../components/Safety';
 import { DemoStory } from '../components/DemoStory';
 import { TripModal } from '../components/TripModal';
 import { useVehicles, VehicleSelect } from '../components/VehicleSelect';
-import { Badge, Button, Card, Field, Modal, Page, Segmented, useToast } from '../components/ui';
+import { Badge, Button, Card, Field, Modal, More, Page, Segmented, useToast } from '../components/ui';
 
 const DEMOS = [['SCENARIO_A', 'Fatigue'], ['SCENARIO_B', 'Swerve'], ['SCENARIO_C', 'Recovery'], ['NORMAL', 'Normal']].map(([value, l]) => ({ value, label: l }));
 
@@ -86,6 +88,7 @@ const LiveTracking = () => {
     );
   };
 
+  const perHour = useAlarm().current;
   const status = t?.status ?? 'IDLE';
   const driving = status === 'RUNNING';
   const fresh = alert && driving && (alert.stage >= 2 || ['ZONE_ENTRY', 'OFF_ROUTE'].includes(alert.eventType)) && now - new Date(alert.timestamp).getTime() < 15000;
@@ -132,12 +135,12 @@ const LiveTracking = () => {
           <div className="relative min-h-80 flex-1 lg:min-h-0">
             <MapTracker latitude={t?.latitude} longitude={t?.longitude} heading={t?.heading} stop={stop} route={route} warn={safety?.cognitiveHeadroom.macroState === 'ADVISORY_ACTIVE'} zones={zones} draft={draft} onPoint={(p) => setDraft((d) => [...(d ?? []), p])} />
           </div>
-          {stop && driving && <div aria-label="Safe stop" className="flex items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-3 shadow-card"><span className="text-sm text-muted">Safe stop</span><StopHint stop={stop} className="min-w-0 text-lg" /></div>}
+          {stop && driving && <div aria-label={tr('Safe stop')} className="flex items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-3 shadow-card"><span className="text-sm text-muted">{tr('Safe stop')}</span><StopHint stop={stop} className="min-w-0 text-lg" /></div>}
           <div className="grid items-center gap-x-8 gap-y-4 rounded-2xl bg-surface p-5 shadow-card xl:grid-cols-[auto_1fr]">
             <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
               <p className="display text-6xl font-semibold leading-none">{t ? Math.round(t.speed) : '—'}<span className="ml-1.5 text-[1rem] font-sans font-normal text-muted">km/h</span></p>
               {gauges.map(([name, value, unit, bad]) => (
-                <p key={name}><span className="block text-xs text-muted">{name}</span><span className={`text-lg font-medium ${bad ? 'text-bad' : ''}`}>{value}</span> <span className="text-xs text-muted">{unit}</span></p>
+                <p key={name}><span className="block text-xs text-muted">{tr(name)}</span><span className={`text-lg font-medium ${bad ? 'text-bad' : ''}`}>{value}</span> <span className="text-xs text-muted">{unit}</span></p>
               ))}
             </div>
             <RouteLine progress={t?.tripProgressPct ?? 0} from={place(t?.originName)} to={place(t?.destinationName)} />
@@ -149,22 +152,25 @@ const LiveTracking = () => {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <BlinkCard data={safety?.blinks} perHour={perHour} />
+        <ResponseCard key={plate} data={safety} />
         <BandCard data={safety?.band} disabled={!driving} onSimulate={(on) => post('/simulation/band', { on })} />
         <RiskCard score={safety?.mlRisk.riskScorePct} level={safety?.mlRisk.riskLevel} factors={safety?.mlRisk.featureContributions} source={safety?.mlRisk.source} />
-        <ResponseCard key={plate} data={safety} />
-        <Card title="Demo" className="space-y-3">
-          <Segmented label="Scenario" value={demo} options={DEMOS} onChange={async (scenario) => { if (await post('/simulation/trigger-scenario', { scenario })) { setDemo(scenario); setStory(0); } }} />
-          <div className="flex flex-wrap gap-3">
+      </div>
+      <Card>
+        <More title="Demo controls">
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented label="Scenario" value={demo} options={DEMOS} onChange={async (scenario) => { if (await post('/simulation/trigger-scenario', { scenario })) { setDemo(scenario); setStory(0); } }} />
             <Segmented label="Playback speed" value={scale} options={[1, 10, 50].map((v) => ({ value: v, label: `${v}×` }))} onChange={async (v) => { if (await post('/simulation/time-scale', { timeScale: v })) setScale(v); }} />
             <Button aria-pressed={gps} className={gps ? '!text-accent' : ''} icon={<MapPin />} onClick={toggleGps}>{gps ? 'Stop my GPS' : 'Use my GPS'}</Button>
           </div>
-        </Card>
-      </div>
+        </More>
+      </Card>
       {listing && (
         <Modal title="Zones" onClose={() => setListing(false)}>
           <ul className="mb-4 divide-y divide-line">
-            {zones.length === 0 && <li className="py-4 text-sm text-muted">No zones yet</li>}
+            {zones.length === 0 && <li className="py-4 text-sm text-muted">{tr('No zones yet')}</li>}
             {zones.map((z) => (
               <li key={z.id} className="flex items-center justify-between py-1 text-sm">
                 <span className="truncate">{z.name}</span>

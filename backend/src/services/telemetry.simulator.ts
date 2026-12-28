@@ -5,7 +5,7 @@ import { OSRMService, PRESET_CORRIDORS, getHaversineDistanceMeters } from './osr
 import { FullSafetyAssessment, InterventionEngine } from './intervention.engine';
 import { SafetyMemoryService } from './safety-memory.service';
 import { nearestIndex, SafeStopService } from './safe-stop.service';
-import type { BlinkFeed } from './blink.service';
+import { SIM_SPREAD_MS, SIM_USUAL_MS, type BlinkFeed } from './blink.service';
 import { BandService } from './band.service';
 import { ForecastEngine } from './forecast.engine';
 import { MacroFatigueService } from './macro-fatigue.service';
@@ -40,6 +40,7 @@ export interface SimulatedVehicleState {
   /** Offsets this vehicle's small variations so no two move in step. */
   phase?: number;
   simulatedStage?: number;
+  simulatedBlinks?: BlinkFeed;
   scenarioStartTick?: number;
   /** While in the future, a real device owns this vehicle and the simulation leaves it alone. */
   liveUntilMs?: number;
@@ -79,6 +80,19 @@ export class TelemetrySimulator {
     closureDuration: 0,
     updatedAt: 0
   };
+
+  /** Blinks for a truck without a camera: longer as the scripted eyes droop. The one-minute demo plays them faster. */
+  private static simulateBlinks(state: SimulatedVehicleState): BlinkFeed {
+    const feed = (state.simulatedBlinks ??= { total: 0, recent: [] });
+    const drowsy = Math.min(1, Math.max(0, (0.32 - state.simulatedEar) / 0.17));
+    const count = state.scenarioMode === 'STORY' ? 3 : this.tickCount % 40 === 0 ? 1 : 0; // called every 5 ticks
+    for (let i = 0; i < count; i++) {
+      const noise = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+      feed.recent = [...feed.recent.slice(-29), Math.max(60, SIM_USUAL_MS + 160 * drowsy + noise * SIM_SPREAD_MS)];
+      feed.total++;
+    }
+    return feed;
+  }
 
   private static async refreshLiveAdasCache() {
     if (this.isRefreshingAdas) return;
@@ -455,7 +469,7 @@ export class TelemetrySimulator {
           undefined,
           undefined,
           !useLiveCamera || this.liveAdasCache.faceDetected,
-          useLiveCamera ? this.liveAdasCache : undefined
+          useLiveCamera ? this.liveAdasCache : { blinks: this.simulateBlinks(state), simulated: true }
         )
           .then((a) => this.afterCycle(state, payload, a, state.currentSegmentIndex))
           .catch(() => {});

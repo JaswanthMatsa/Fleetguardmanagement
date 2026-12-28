@@ -1,0 +1,880 @@
+{
+ "experiment": "alarm_budget",
+ "seed": 42,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "scikit-learn": "1.10.0",
+  "lightgbm": "4.7.0"
+ },
+ "data": {
+  "name": "UTA-RLDD blink streams",
+  "real": true,
+  "people": 58,
+  "alert_blocks_median": 1.0,
+  "alert_blocks_range": [
+   1,
+   16
+  ],
+  "people_with_at_least": {
+   "1": 58,
+   "2": 26,
+   "4": 13,
+   "8": 5,
+   "12": 4
+  }
+ },
+ "protocol": "400 random splits of people: 26 train, 20 calibrate, 12 test",
+ "unit": "one block = 20 blinks, about 80 seconds at 15 blinks a minute",
+ "budgets": [
+  0.05,
+  0.1,
+  0.2,
+  0.3
+ ],
+ "main_budget": 0.1,
+ "by_budget": {
+  "0.05": [
+   {
+    "method": "Tuned on the training drivers",
+    "false_alarms": 0.0862,
+    "monte_carlo_se": 0.0043,
+    "over_budget": true,
+    "drivers_disturbed": 0.169,
+    "drowsy_blocks_caught": 0.711,
+    "drowsy_people_caught": 0.818,
+    "drowsy_people_same_time": 0.718,
+    "low_vigilance_people": 0.615,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Tuned on held-out drivers",
+    "false_alarms": 0.0618,
+    "monte_carlo_se": 0.0037,
+    "over_budget": true,
+    "drivers_disturbed": 0.126,
+    "drowsy_blocks_caught": 0.645,
+    "drowsy_people_caught": 0.751,
+    "drowsy_people_same_time": 0.648,
+    "low_vigilance_people": 0.558,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Conformal, blocks as the unit",
+    "false_alarms": 0.033,
+    "monte_carlo_se": 0.0025,
+    "over_budget": false,
+    "drivers_disturbed": 0.077,
+    "drowsy_blocks_caught": 0.563,
+    "drowsy_people_caught": 0.667,
+    "drowsy_people_same_time": 0.558,
+    "low_vigilance_people": 0.484,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Conformal, one score per recording",
+    "false_alarms": 0.0169,
+    "monte_carlo_se": 0.0019,
+    "over_budget": false,
+    "drivers_disturbed": 0.042,
+    "drowsy_blocks_caught": 0.42,
+    "drowsy_people_caught": 0.512,
+    "drowsy_people_same_time": 0.414,
+    "low_vigilance_people": 0.346,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Alarm Budget (ours)",
+    "false_alarms": 0.0168,
+    "monte_carlo_se": 0.0019,
+    "over_budget": false,
+    "drivers_disturbed": 0.042,
+    "drowsy_blocks_caught": 0.416,
+    "drowsy_people_caught": 0.506,
+    "drowsy_people_same_time": 0.411,
+    "low_vigilance_people": 0.345,
+    "median_blinks_to_alarm": 20.0
+   }
+  ],
+  "0.1": [
+   {
+    "method": "Tuned on the training drivers",
+    "false_alarms": 0.1465,
+    "monte_carlo_se": 0.0056,
+    "over_budget": true,
+    "drivers_disturbed": 0.248,
+    "drowsy_blocks_caught": 0.79,
+    "drowsy_people_caught": 0.881,
+    "drowsy_people_same_time": 0.8,
+    "low_vigilance_people": 0.692,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Tuned on held-out drivers",
+    "false_alarms": 0.1054,
+    "monte_carlo_se": 0.0049,
+    "over_budget": false,
+    "drivers_disturbed": 0.192,
+    "drowsy_blocks_caught": 0.723,
+    "drowsy_people_caught": 0.827,
+    "drowsy_people_same_time": 0.736,
+    "low_vigilance_people": 0.634,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Conformal, blocks as the unit",
+    "false_alarms": 0.0705,
+    "monte_carlo_se": 0.0037,
+    "over_budget": false,
+    "drivers_disturbed": 0.142,
+    "drowsy_blocks_caught": 0.671,
+    "drowsy_people_caught": 0.783,
+    "drowsy_people_same_time": 0.678,
+    "low_vigilance_people": 0.582,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Conformal, one score per recording",
+    "false_alarms": 0.04,
+    "monte_carlo_se": 0.0028,
+    "over_budget": false,
+    "drivers_disturbed": 0.091,
+    "drowsy_blocks_caught": 0.59,
+    "drowsy_people_caught": 0.694,
+    "drowsy_people_same_time": 0.589,
+    "low_vigilance_people": 0.51,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Alarm Budget (ours)",
+    "false_alarms": 0.0665,
+    "monte_carlo_se": 0.0038,
+    "over_budget": false,
+    "drivers_disturbed": 0.134,
+    "drowsy_blocks_caught": 0.655,
+    "drowsy_people_caught": 0.762,
+    "drowsy_people_same_time": 0.66,
+    "low_vigilance_people": 0.565,
+    "median_blinks_to_alarm": 20.0
+   }
+  ],
+  "0.2": [
+   {
+    "method": "Tuned on the training drivers",
+    "false_alarms": 0.2192,
+    "monte_carlo_se": 0.0063,
+    "over_budget": true,
+    "drivers_disturbed": 0.324,
+    "drowsy_blocks_caught": 0.836,
+    "drowsy_people_caught": 0.905,
+    "drowsy_people_same_time": 0.856,
+    "low_vigilance_people": 0.757,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Tuned on held-out drivers",
+    "false_alarms": 0.1715,
+    "monte_carlo_se": 0.0057,
+    "over_budget": false,
+    "drivers_disturbed": 0.273,
+    "drowsy_blocks_caught": 0.806,
+    "drowsy_people_caught": 0.888,
+    "drowsy_people_same_time": 0.821,
+    "low_vigilance_people": 0.72,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Conformal, blocks as the unit",
+    "false_alarms": 0.1365,
+    "monte_carlo_se": 0.0053,
+    "over_budget": false,
+    "drivers_disturbed": 0.233,
+    "drowsy_blocks_caught": 0.772,
+    "drowsy_people_caught": 0.866,
+    "drowsy_people_same_time": 0.786,
+    "low_vigilance_people": 0.683,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Conformal, one score per recording",
+    "false_alarms": 0.1014,
+    "monte_carlo_se": 0.0048,
+    "over_budget": false,
+    "drivers_disturbed": 0.185,
+    "drowsy_blocks_caught": 0.713,
+    "drowsy_people_caught": 0.818,
+    "drowsy_people_same_time": 0.725,
+    "low_vigilance_people": 0.627,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Alarm Budget (ours)",
+    "false_alarms": 0.1474,
+    "monte_carlo_se": 0.0054,
+    "over_budget": false,
+    "drivers_disturbed": 0.245,
+    "drowsy_blocks_caught": 0.783,
+    "drowsy_people_caught": 0.872,
+    "drowsy_people_same_time": 0.796,
+    "low_vigilance_people": 0.696,
+    "median_blinks_to_alarm": 20.0
+   }
+  ],
+  "0.3": [
+   {
+    "method": "Tuned on the training drivers",
+    "false_alarms": 0.2277,
+    "monte_carlo_se": 0.0063,
+    "over_budget": false,
+    "drivers_disturbed": 0.332,
+    "drowsy_blocks_caught": 0.84,
+    "drowsy_people_caught": 0.906,
+    "drowsy_people_same_time": 0.86,
+    "low_vigilance_people": 0.761,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Tuned on held-out drivers",
+    "false_alarms": 0.2091,
+    "monte_carlo_se": 0.0059,
+    "over_budget": false,
+    "drivers_disturbed": 0.314,
+    "drowsy_blocks_caught": 0.833,
+    "drowsy_people_caught": 0.904,
+    "drowsy_people_same_time": 0.852,
+    "low_vigilance_people": 0.751,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Conformal, blocks as the unit",
+    "false_alarms": 0.1842,
+    "monte_carlo_se": 0.0058,
+    "over_budget": false,
+    "drivers_disturbed": 0.29,
+    "drowsy_blocks_caught": 0.816,
+    "drowsy_people_caught": 0.895,
+    "drowsy_people_same_time": 0.833,
+    "low_vigilance_people": 0.732,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Conformal, one score per recording",
+    "false_alarms": 0.157,
+    "monte_carlo_se": 0.0056,
+    "over_budget": false,
+    "drivers_disturbed": 0.256,
+    "drowsy_blocks_caught": 0.788,
+    "drowsy_people_caught": 0.876,
+    "drowsy_people_same_time": 0.803,
+    "low_vigilance_people": 0.703,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Alarm Budget (ours)",
+    "false_alarms": 0.1985,
+    "monte_carlo_se": 0.0059,
+    "over_budget": false,
+    "drivers_disturbed": 0.302,
+    "drowsy_blocks_caught": 0.826,
+    "drowsy_people_caught": 0.9,
+    "drowsy_people_same_time": 0.844,
+    "low_vigilance_people": 0.744,
+    "median_blinks_to_alarm": 20.0
+   }
+  ]
+ },
+ "fixed_rules": [
+  {
+   "method": "Fixed 0.5 probability",
+   "false_alarms": 0.2398,
+   "monte_carlo_se": 0.0064,
+   "over_budget": false,
+   "drivers_disturbed": 0.346,
+   "drowsy_blocks_caught": 0.849,
+   "drowsy_people_caught": 0.912,
+   "drowsy_people_same_time": 0.87,
+   "low_vigilance_people": 0.772,
+   "median_blinks_to_alarm": 20.0
+  },
+  {
+   "method": "Blink-length rule used before",
+   "false_alarms": 0.0245,
+   "monte_carlo_se": 0.0013,
+   "over_budget": false,
+   "drivers_disturbed": 0.066,
+   "drowsy_blocks_caught": 0.458,
+   "drowsy_people_caught": 0.613,
+   "drowsy_people_same_time": 0.51,
+   "low_vigilance_people": 0.506,
+   "median_blinks_to_alarm": 20.0
+  }
+ ],
+ "ablation": {
+  "0.05": [
+   {
+    "method": "Alarm Budget (ours)",
+    "false_alarms": 0.0168,
+    "monte_carlo_se": 0.0019,
+    "over_budget": false,
+    "drivers_disturbed": 0.042,
+    "drowsy_blocks_caught": 0.416,
+    "drowsy_people_caught": 0.506,
+    "drowsy_people_same_time": 0.411,
+    "low_vigilance_people": 0.345,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "No accumulation",
+    "false_alarms": 0.0188,
+    "monte_carlo_se": 0.002,
+    "over_budget": false,
+    "drivers_disturbed": 0.042,
+    "drowsy_blocks_caught": 0.421,
+    "drowsy_people_caught": 0.503,
+    "drowsy_people_same_time": 0.422,
+    "low_vigilance_people": 0.348,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Blocks half as long",
+    "false_alarms": 0.0,
+    "monte_carlo_se": 0.0,
+    "over_budget": false,
+    "drivers_disturbed": 0.0,
+    "drowsy_blocks_caught": 0.0,
+    "drowsy_people_caught": 0.0,
+    "drowsy_people_same_time": 0.0,
+    "low_vigilance_people": 0.0,
+    "median_blinks_to_alarm": null
+   },
+   {
+    "method": "Blocks twice as long",
+    "false_alarms": 0.0337,
+    "monte_carlo_se": 0.0021,
+    "over_budget": false,
+    "drivers_disturbed": 0.103,
+    "drowsy_blocks_caught": 0.667,
+    "drowsy_people_caught": 0.731,
+    "drowsy_people_same_time": 0.657,
+    "low_vigilance_people": 0.53,
+    "median_blinks_to_alarm": 40.0
+   },
+   {
+    "method": "LightGBM evidence",
+    "false_alarms": 0.0163,
+    "monte_carlo_se": 0.0015,
+    "over_budget": false,
+    "drivers_disturbed": 0.046,
+    "drowsy_blocks_caught": 0.48,
+    "drowsy_people_caught": 0.59,
+    "drowsy_people_same_time": 0.492,
+    "low_vigilance_people": 0.489,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Without trend features",
+    "false_alarms": 0.0183,
+    "monte_carlo_se": 0.002,
+    "over_budget": false,
+    "drivers_disturbed": 0.04,
+    "drowsy_blocks_caught": 0.426,
+    "drowsy_people_caught": 0.506,
+    "drowsy_people_same_time": 0.414,
+    "low_vigilance_people": 0.346,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Blink length only (camera version)",
+    "false_alarms": 0.0169,
+    "monte_carlo_se": 0.0016,
+    "over_budget": false,
+    "drivers_disturbed": 0.04,
+    "drowsy_blocks_caught": 0.329,
+    "drowsy_people_caught": 0.439,
+    "drowsy_people_same_time": 0.331,
+    "low_vigilance_people": 0.308,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Average blink length, no model",
+    "false_alarms": 0.034,
+    "monte_carlo_se": 0.0022,
+    "over_budget": false,
+    "drivers_disturbed": 0.077,
+    "drowsy_blocks_caught": 0.457,
+    "drowsy_people_caught": 0.593,
+    "drowsy_people_same_time": 0.506,
+    "low_vigilance_people": 0.498,
+    "median_blinks_to_alarm": 20.0
+   }
+  ],
+  "0.1": [
+   {
+    "method": "Alarm Budget (ours)",
+    "false_alarms": 0.0665,
+    "monte_carlo_se": 0.0038,
+    "over_budget": false,
+    "drivers_disturbed": 0.134,
+    "drowsy_blocks_caught": 0.655,
+    "drowsy_people_caught": 0.762,
+    "drowsy_people_same_time": 0.66,
+    "low_vigilance_people": 0.565,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "No accumulation",
+    "false_alarms": 0.066,
+    "monte_carlo_se": 0.0039,
+    "over_budget": false,
+    "drivers_disturbed": 0.128,
+    "drowsy_blocks_caught": 0.656,
+    "drowsy_people_caught": 0.758,
+    "drowsy_people_same_time": 0.664,
+    "low_vigilance_people": 0.565,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Blocks half as long",
+    "false_alarms": 0.0287,
+    "monte_carlo_se": 0.0032,
+    "over_budget": false,
+    "drivers_disturbed": 0.045,
+    "drowsy_blocks_caught": 0.394,
+    "drowsy_people_caught": 0.517,
+    "drowsy_people_same_time": 0.406,
+    "low_vigilance_people": 0.354,
+    "median_blinks_to_alarm": 10.0
+   },
+   {
+    "method": "Blocks twice as long",
+    "false_alarms": 0.0774,
+    "monte_carlo_se": 0.003,
+    "over_budget": false,
+    "drivers_disturbed": 0.21,
+    "drowsy_blocks_caught": 0.805,
+    "drowsy_people_caught": 0.863,
+    "drowsy_people_same_time": 0.801,
+    "low_vigilance_people": 0.661,
+    "median_blinks_to_alarm": 40.0
+   },
+   {
+    "method": "LightGBM evidence",
+    "false_alarms": 0.068,
+    "monte_carlo_se": 0.0034,
+    "over_budget": false,
+    "drivers_disturbed": 0.138,
+    "drowsy_blocks_caught": 0.765,
+    "drowsy_people_caught": 0.822,
+    "drowsy_people_same_time": 0.781,
+    "low_vigilance_people": 0.728,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Without trend features",
+    "false_alarms": 0.0649,
+    "monte_carlo_se": 0.0039,
+    "over_budget": false,
+    "drivers_disturbed": 0.125,
+    "drowsy_blocks_caught": 0.657,
+    "drowsy_people_caught": 0.753,
+    "drowsy_people_same_time": 0.658,
+    "low_vigilance_people": 0.57,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Blink length only (camera version)",
+    "false_alarms": 0.0709,
+    "monte_carlo_se": 0.0037,
+    "over_budget": false,
+    "drivers_disturbed": 0.139,
+    "drowsy_blocks_caught": 0.594,
+    "drowsy_people_caught": 0.742,
+    "drowsy_people_same_time": 0.63,
+    "low_vigilance_people": 0.567,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Average blink length, no model",
+    "false_alarms": 0.0845,
+    "monte_carlo_se": 0.0033,
+    "over_budget": false,
+    "drivers_disturbed": 0.17,
+    "drowsy_blocks_caught": 0.583,
+    "drowsy_people_caught": 0.744,
+    "drowsy_people_same_time": 0.596,
+    "low_vigilance_people": 0.588,
+    "median_blinks_to_alarm": 20.0
+   }
+  ],
+  "0.2": [
+   {
+    "method": "Alarm Budget (ours)",
+    "false_alarms": 0.1474,
+    "monte_carlo_se": 0.0054,
+    "over_budget": false,
+    "drivers_disturbed": 0.245,
+    "drowsy_blocks_caught": 0.783,
+    "drowsy_people_caught": 0.872,
+    "drowsy_people_same_time": 0.796,
+    "low_vigilance_people": 0.696,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "No accumulation",
+    "false_alarms": 0.1545,
+    "monte_carlo_se": 0.0058,
+    "over_budget": false,
+    "drivers_disturbed": 0.251,
+    "drowsy_blocks_caught": 0.787,
+    "drowsy_people_caught": 0.874,
+    "drowsy_people_same_time": 0.802,
+    "low_vigilance_people": 0.699,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Blocks half as long",
+    "false_alarms": 0.1299,
+    "monte_carlo_se": 0.007,
+    "over_budget": false,
+    "drivers_disturbed": 0.166,
+    "drowsy_blocks_caught": 0.652,
+    "drowsy_people_caught": 0.804,
+    "drowsy_people_same_time": 0.713,
+    "low_vigilance_people": 0.618,
+    "median_blinks_to_alarm": 10.0
+   },
+   {
+    "method": "Blocks twice as long",
+    "false_alarms": 0.128,
+    "monte_carlo_se": 0.0035,
+    "over_budget": false,
+    "drivers_disturbed": 0.31,
+    "drowsy_blocks_caught": 0.871,
+    "drowsy_people_caught": 0.911,
+    "drowsy_people_same_time": 0.869,
+    "low_vigilance_people": 0.746,
+    "median_blinks_to_alarm": 40.0
+   },
+   {
+    "method": "LightGBM evidence",
+    "false_alarms": 0.1553,
+    "monte_carlo_se": 0.005,
+    "over_budget": false,
+    "drivers_disturbed": 0.253,
+    "drowsy_blocks_caught": 0.853,
+    "drowsy_people_caught": 0.897,
+    "drowsy_people_same_time": 0.872,
+    "low_vigilance_people": 0.819,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Without trend features",
+    "false_alarms": 0.1447,
+    "monte_carlo_se": 0.0053,
+    "over_budget": false,
+    "drivers_disturbed": 0.234,
+    "drowsy_blocks_caught": 0.781,
+    "drowsy_people_caught": 0.864,
+    "drowsy_people_same_time": 0.789,
+    "low_vigilance_people": 0.698,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Blink length only (camera version)",
+    "false_alarms": 0.1605,
+    "monte_carlo_se": 0.0054,
+    "over_budget": false,
+    "drivers_disturbed": 0.246,
+    "drowsy_blocks_caught": 0.675,
+    "drowsy_people_caught": 0.83,
+    "drowsy_people_same_time": 0.704,
+    "low_vigilance_people": 0.617,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Average blink length, no model",
+    "false_alarms": 0.1872,
+    "monte_carlo_se": 0.0055,
+    "over_budget": false,
+    "drivers_disturbed": 0.28,
+    "drowsy_blocks_caught": 0.663,
+    "drowsy_people_caught": 0.809,
+    "drowsy_people_same_time": 0.651,
+    "low_vigilance_people": 0.621,
+    "median_blinks_to_alarm": 20.0
+   }
+  ],
+  "0.3": [
+   {
+    "method": "Alarm Budget (ours)",
+    "false_alarms": 0.1985,
+    "monte_carlo_se": 0.0059,
+    "over_budget": false,
+    "drivers_disturbed": 0.302,
+    "drowsy_blocks_caught": 0.826,
+    "drowsy_people_caught": 0.9,
+    "drowsy_people_same_time": 0.844,
+    "low_vigilance_people": 0.744,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "No accumulation",
+    "false_alarms": 0.2078,
+    "monte_carlo_se": 0.0061,
+    "over_budget": false,
+    "drivers_disturbed": 0.312,
+    "drowsy_blocks_caught": 0.833,
+    "drowsy_people_caught": 0.904,
+    "drowsy_people_same_time": 0.852,
+    "low_vigilance_people": 0.752,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Blocks half as long",
+    "false_alarms": 0.2164,
+    "monte_carlo_se": 0.0094,
+    "over_budget": false,
+    "drivers_disturbed": 0.235,
+    "drowsy_blocks_caught": 0.728,
+    "drowsy_people_caught": 0.869,
+    "drowsy_people_same_time": 0.794,
+    "low_vigilance_people": 0.688,
+    "median_blinks_to_alarm": 10.0
+   },
+   {
+    "method": "Blocks twice as long",
+    "false_alarms": 0.1365,
+    "monte_carlo_se": 0.0037,
+    "over_budget": false,
+    "drivers_disturbed": 0.324,
+    "drowsy_blocks_caught": 0.875,
+    "drowsy_people_caught": 0.913,
+    "drowsy_people_same_time": 0.874,
+    "low_vigilance_people": 0.756,
+    "median_blinks_to_alarm": 40.0
+   },
+   {
+    "method": "LightGBM evidence",
+    "false_alarms": 0.2063,
+    "monte_carlo_se": 0.0056,
+    "over_budget": false,
+    "drivers_disturbed": 0.308,
+    "drowsy_blocks_caught": 0.881,
+    "drowsy_people_caught": 0.92,
+    "drowsy_people_same_time": 0.897,
+    "low_vigilance_people": 0.851,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Without trend features",
+    "false_alarms": 0.1892,
+    "monte_carlo_se": 0.0058,
+    "over_budget": false,
+    "drivers_disturbed": 0.287,
+    "drowsy_blocks_caught": 0.821,
+    "drowsy_people_caught": 0.892,
+    "drowsy_people_same_time": 0.836,
+    "low_vigilance_people": 0.74,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Blink length only (camera version)",
+    "false_alarms": 0.2084,
+    "monte_carlo_se": 0.006,
+    "over_budget": false,
+    "drivers_disturbed": 0.306,
+    "drowsy_blocks_caught": 0.709,
+    "drowsy_people_caught": 0.862,
+    "drowsy_people_same_time": 0.735,
+    "low_vigilance_people": 0.644,
+    "median_blinks_to_alarm": 20.0
+   },
+   {
+    "method": "Average blink length, no model",
+    "false_alarms": 0.2891,
+    "monte_carlo_se": 0.0062,
+    "over_budget": false,
+    "drivers_disturbed": 0.375,
+    "drowsy_blocks_caught": 0.726,
+    "drowsy_people_caught": 0.869,
+    "drowsy_people_same_time": 0.749,
+    "low_vigilance_people": 0.655,
+    "median_blinks_to_alarm": 20.0
+   }
+  ]
+ },
+ "without_restart_not_monotone": 0.0,
+ "longer_trips": {
+  "0.1": {
+   "Conformal, one score per recording": [
+    {
+     "blocks": 1,
+     "any_false_alarm": 0.022,
+     "blocks_with_false_alarm": 0.022
+    },
+    {
+     "blocks": 2,
+     "any_false_alarm": 0.084,
+     "blocks_with_false_alarm": 0.06
+    },
+    {
+     "blocks": 4,
+     "any_false_alarm": 0.119,
+     "blocks_with_false_alarm": 0.043
+    },
+    {
+     "blocks": 8,
+     "any_false_alarm": 0.115,
+     "blocks_with_false_alarm": 0.032
+    },
+    {
+     "blocks": 12,
+     "any_false_alarm": 0.356,
+     "blocks_with_false_alarm": 0.053
+    }
+   ],
+   "Alarm Budget (ours)": [
+    {
+     "blocks": 1,
+     "any_false_alarm": 0.04,
+     "blocks_with_false_alarm": 0.04
+    },
+    {
+     "blocks": 2,
+     "any_false_alarm": 0.13,
+     "blocks_with_false_alarm": 0.096
+    },
+    {
+     "blocks": 4,
+     "any_false_alarm": 0.165,
+     "blocks_with_false_alarm": 0.069
+    },
+    {
+     "blocks": 8,
+     "any_false_alarm": 0.216,
+     "blocks_with_false_alarm": 0.064
+    },
+    {
+     "blocks": 12,
+     "any_false_alarm": 0.547,
+     "blocks_with_false_alarm": 0.094
+    }
+   ]
+  },
+  "0.2": {
+   "Conformal, one score per recording": [
+    {
+     "blocks": 1,
+     "any_false_alarm": 0.061,
+     "blocks_with_false_alarm": 0.061
+    },
+    {
+     "blocks": 2,
+     "any_false_alarm": 0.176,
+     "blocks_with_false_alarm": 0.13
+    },
+    {
+     "blocks": 4,
+     "any_false_alarm": 0.246,
+     "blocks_with_false_alarm": 0.112
+    },
+    {
+     "blocks": 8,
+     "any_false_alarm": 0.36,
+     "blocks_with_false_alarm": 0.126
+    },
+    {
+     "blocks": 12,
+     "any_false_alarm": 0.707,
+     "blocks_with_false_alarm": 0.153
+    }
+   ],
+   "Alarm Budget (ours)": [
+    {
+     "blocks": 1,
+     "any_false_alarm": 0.088,
+     "blocks_with_false_alarm": 0.088
+    },
+    {
+     "blocks": 2,
+     "any_false_alarm": 0.239,
+     "blocks_with_false_alarm": 0.171
+    },
+    {
+     "blocks": 4,
+     "any_false_alarm": 0.356,
+     "blocks_with_false_alarm": 0.17
+    },
+    {
+     "blocks": 8,
+     "any_false_alarm": 0.549,
+     "blocks_with_false_alarm": 0.197
+    },
+    {
+     "blocks": 12,
+     "any_false_alarm": 0.779,
+     "blocks_with_false_alarm": 0.223
+    }
+   ]
+  }
+ },
+ "drivers_needed": [
+  {
+   "budget": 0.2,
+   "per_hour": 9.0,
+   "drivers": 4
+  },
+  {
+   "budget": 0.1,
+   "per_hour": 4.5,
+   "drivers": 9
+  },
+  {
+   "budget": 0.05,
+   "per_hour": 2.25,
+   "drivers": 19
+  },
+  {
+   "budget": 0.02,
+   "per_hour": 0.9,
+   "drivers": 49
+  },
+  {
+   "budget": 0.01,
+   "per_hour": 0.45,
+   "drivers": 99
+  }
+ ],
+ "microseconds_per_look": 0.34,
+ "deployed": {
+  "signal": "mean of the last 30 blink lengths, in standard deviations above the driver's own usual",
+  "window": 30,
+  "step": 2,
+  "block": 10,
+  "calibration_drivers": 58,
+  "levels": {
+   "quiet": {
+    "budget": 0.03,
+    "alerts_per_hour_at_most": 1.3,
+    "threshold": 1.1361
+   },
+   "balanced": {
+    "budget": 0.05,
+    "alerts_per_hour_at_most": 2.2,
+    "threshold": 0.8036
+   },
+   "early": {
+    "budget": 0.1,
+    "alerts_per_hour_at_most": 4.5,
+    "threshold": 0.5304
+   }
+  }
+ },
+ "limits": [
+  "People sat at home; nobody was driving.",
+  "Each person's usual comes from the alert recording, so catching drowsy recordings is optimistic. The false-alarm results do not use the drowsy recordings.",
+  "The promise is an average over new drivers who resemble the calibration group. It is not a promise for each single driver.",
+  "Most alert recordings are short, so trips of hours have not been observed.",
+  "The version in the app was chosen after seeing the ablation, and it was calibrated on published blink measurements, not on FleetGuard's own camera. It must be recalibrated on real drivers before anyone relies on the promise."
+ ]
+}

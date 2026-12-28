@@ -49,7 +49,7 @@ export class InterventionEngine {
     timestampMs: number = Date.now(),
     macroCouplingEnabled = true,
     faceValid = true,
-    camera?: { pitch?: number; blinks?: BlinkFeed }
+    camera?: { pitch?: number; blinks?: BlinkFeed; simulated?: boolean }
   ): Promise<FullSafetyAssessment> {
     // 1. Fetch driver memory (session hours, cumulative strain)
     const memory = await SafetyMemoryService.getDriverMemory(driverId);
@@ -159,7 +159,7 @@ export class InterventionEngine {
     }
 
     // Slower blinks than this driver's own usual: a gentle early warning, and nothing stronger.
-    const blinks = BlinkService.update(driverId, camera?.blinks, timestampMs);
+    const blinks = camera?.simulated && camera.blinks ? BlinkService.simulated(vehicleId, camera.blinks, timestampMs) : BlinkService.update(driverId, camera?.blinks, timestampMs);
     if (blinks?.state === 'slow' && cognitiveHeadroom.recommendedIntervention === 'NONE' && !cognitiveHeadroom.isSuppressed && !cognitiveHeadroom.forecast_delayed) {
       cognitiveHeadroom.recommendedIntervention = 'LEVEL_1_VISUAL';
       cognitiveHeadroom.modulatedStage = Math.max(cognitiveHeadroom.modulatedStage, 1);

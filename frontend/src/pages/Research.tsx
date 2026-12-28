@@ -1,74 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { FileDown, MessageCircleQuestion, RotateCcw } from 'lucide-react';
-import api, { download, errorText } from '../services/api';
-import { ask, openAssistant } from '../lib/assistant';
-import { label, riskLabel, riskTone } from '../lib/format';
-import { useVehicleLive } from '../lib/live';
+import { useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { RotateCcw } from 'lucide-react';
 import { useEntrance } from '../lib/motion';
 import { served, useResearch, type Model, type Research } from '../lib/research';
-import { Bars, ConfusionMatrix, Contributions, DataTable, DotRange, Roc } from '../components/Charts';
-import { HeadroomCard, ResponseCard } from '../components/Safety';
-import { useVehicles, VehicleSelect } from '../components/VehicleSelect';
-import { Badge, Button, Card, Count, Empty, Page, Segmented, Skeleton, useToast } from '../components/ui';
+import { Bars, ConfusionMatrix, DataTable, DotRange, Roc } from '../components/Charts';
+import { Badge, Button, Card, Count, Empty, Page, Segmented, Skeleton } from '../components/ui';
 
-type Tab = 'vehicle' | 'evidence' | 'retrieval';
-type Maintenance = { available: false; reason: string } | { available: true; failure_score: number; alarm_threshold: number; alarm: boolean; percentile: number; contributions: { feature: string; label: string; value: number | null; impact: number }[]; replay: { test_row: number; actually_failed: boolean; note: string } };
+type Tab = 'budget' | 'evidence' | 'retrieval';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const Limits = ({ items }: { items: string[] }) => <Card title="What this does not show"><ul className="list-disc space-y-1.5 pl-5 text-ink-2 marker:text-c1">{items.map((l) => <li key={l}>{l}</li>)}</ul></Card>;
 const Figure = ({ name, value, digits = 3, note }: { name: string; value?: number; digits?: number; note: string }) => <div data-enter className="rounded-3xl bg-surface p-5 shadow-card"><p className="text-sm text-muted">{name}</p><p className="display mt-2 text-4xl font-semibold leading-none"><Count value={value} digits={digits} /></p><p className="mt-2 text-sm text-ink-2">{note}</p></div>;
-
-const VehicleTab = ({ plate }: { plate: string }) => {
-  const { safety } = useVehicleLive(plate);
-  const [m, setM] = useState<{ plate: string; data?: Maintenance; error?: string } | null>(null);
-  const [told, setTold] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [toast, notify] = useToast();
-  useEffect(() => {
-    if (!plate) return;
-    const ctl = new AbortController();
-    api.get(`/ai/vehicles/${encodeURIComponent(plate)}/diagnostics`, { signal: ctl.signal }).then((r) => setM({ plate, data: r.data.maintenance })).catch((e) => { if (!ctl.signal.aborted) setM({ plate, error: errorText(e) }); });
-    return () => ctl.abort();
-  }, [plate]);
-  const r = safety?.mlRisk, model = r?.source === 'model', aps = m?.plate === plate ? m : null, d = aps?.data;
-  const save = async () => { setBusy(true); try { await download(`/ai/vehicles/${encodeURIComponent(plate)}/report`, `diagnostics-${plate}.pdf`); } catch { notify('The report could not be made. Try again in a moment.', 'bad'); } finally { setBusy(false); } };
-  const explain = () => { openAssistant(true); void ask('Explain the current risk for this vehicle and what to check next', plate); };
-
-  return (
-    <>
-      <div className="grid gap-5 lg:grid-cols-5">
-        <div data-enter className="lg:col-span-3"><Card title="Driver risk, right now" aside={r && <Badge tone={riskTone(r.riskLevel)}>{riskLabel(r.riskLevel)}</Badge>} className="h-full">
-          {!r ? <Empty>This vehicle is not driving, so there is nothing to score</Empty> : (
-            <div className="grid gap-6 md:grid-cols-[auto_1fr]">
-              <div><p className="display text-7xl font-semibold leading-none">{Math.round(r.riskScorePct)}<span className="text-2xl text-muted"> /100</span></p>
-                <p className="mt-3 max-w-44 text-sm text-ink-2">{model ? 'LightGBM score. It learned from simulated labels, so read it as an indicator, not the chance of a crash.' : 'The ML service is offline, so the built-in formula is scoring.'}</p></div>
-              <Contributions items={r.featureContributions.map((c) => ({ label: (c.feature && WORD[c.feature]) || c.factor, impact: c.impact }))} unit={model ? 'SHAP, log-odds' : 'Share of score'} />
-            </div>
-          )}
-          <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5"><Button kind="primary" icon={<MessageCircleQuestion />} disabled={!plate} onClick={explain}>Explain and advise</Button><Button icon={<FileDown />} busy={busy} disabled={!plate} onClick={save}>PDF report</Button></div>
-        </Card></div>
-        <div data-enter className="lg:col-span-2"><HeadroomCard data={safety?.cognitiveHeadroom} /></div>
-      </div>
-      <div className="grid gap-5 lg:grid-cols-5">
-        <div data-enter className="lg:col-span-3"><Card title="Air brake failure" aside={d?.available && <Badge tone={d.alarm ? 'bad' : 'good'}>{d.alarm ? 'Inspect' : 'No alarm'}</Badge>} className="h-full">
-          {!aps ? <Skeleton className="h-48" /> : aps.error ? <Empty>{aps.error}</Empty> : !d?.available ? <p className="text-ink-2">This model learns from real Scania failure records, and it has not been trained in this copy yet. Run <code className="rounded bg-sand px-1.5 py-0.5 text-sm">python ml/experiments/maintenance_aps.py</code> to add it.</p> : (
-            <>
-              <p className="mb-4 rounded-2xl bg-sand/70 p-3.5 text-sm text-ink-2"><b className="font-semibold text-ink">Replayed record.</b> These readings come from truck {d.replay.test_row} in Scania's test set, not from {plate}. FleetGuard vehicles do not send these sensors yet.</p>
-              <div className="grid gap-6 md:grid-cols-[auto_1fr]">
-                <div><p className="display text-5xl font-semibold leading-none">{d.failure_score < 0.001 ? '<0.001' : d.failure_score.toFixed(3)}</p><p className="mt-2 text-sm text-ink-2">Alarm at {d.alarm_threshold.toPrecision(2)}<br />Higher than {d.percentile}% of trucks</p>
-                  <button type="button" onClick={() => setTold(plate)} className="mt-4 rounded-xl border border-line px-3 py-2 text-left text-sm font-medium hover:bg-sand">{told === plate ? `What really happened: ${d.replay.actually_failed ? 'the air system failed' : 'no air system failure'}. The model was ${d.alarm === d.replay.actually_failed ? 'right' : 'wrong'}.` : 'Show what really happened'}</button></div>
-                <Contributions items={d.contributions.map((c) => ({ label: c.label, impact: c.impact, note: c.value === null ? 'not reported' : undefined }))} unit="SHAP, log-odds" />
-              </div>
-            </>
-          )}
-        </Card></div>
-        <div data-enter className="lg:col-span-2"><ResponseCard key={plate} data={safety} /></div>
-      </div>
-      {toast}
-    </>
-  );
-};
 
 const TASKS = { drowsy_vs_alert: 'Drowsy or alert', low_vigilance_vs_alert: 'Dull or alert', drowsy_vs_low_vigilance: 'Drowsy or dull' } as const;
 const WORD: Record<string, string> = { ear: 'Eye openness', mar: 'Mouth openness', speed: 'Speed', steer_rate: 'Steering', lat_accel: 'Cornering', session_hours: 'Hours driven', hour_of_day: 'Time of day', cumulative_strain: 'Past alerts', engine_temp: 'Engine heat' };
@@ -138,23 +80,53 @@ const RetrievalTab = ({ r }: { r: Research }) => {
   );
 };
 
-const Diagnostics = () => {
-  const vehicles = useVehicles();
+
+const BudgetTab = ({ r }: { r: Research }) => {
+  const b = r.alarm_budget;
+  const [budget, setBudget] = useState('0.1');
+  if (!b) return <Card><Empty>No results yet</Empty></Card>;
+  const rows = b.by_budget[budget], ours = rows.find((m) => /ours/.test(m.method))!, target = Number(budget);
+  const top = Math.max(0.3, ...rows.map((m) => m.false_alarms));
+  const long = b.longer_trips[budget] ?? b.longer_trips['0.1'], promise = b.longer_trips[budget] ? target : 0.1;
+  const f = (v: number) => `${(v * 100).toFixed(1)}%`;
+  return (
+    <>
+      <p className="max-w-3xl text-lg text-ink-2">Fatigue alarms are usually tuned on the drivers a system already knows, then they annoy new ones. Alarm Budget turns this around: choose how many false alarms a new, alert driver may get, and the threshold follows, with a mathematical promise. Tested on {b.data.people} real people over {b.protocol.split(' ')[0]} random splits.</p>
+      <Segmented label="Budget" value={budget} options={b.budgets.map((v) => ({ value: String(v), label: `Budget ${Math.round(v * 100)}%` }))} onChange={setBudget} />
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Figure name="False alarms, new drivers" value={ours.false_alarms * 100} digits={1} note={`percent of 80-second blocks. The budget is ${Math.round(target * 100)}`} />
+        <Figure name="Drowsy people caught" value={ours.drowsy_people_caught * 100} digits={0} note="percent, at least one alarm" />
+        <Figure name="Blinks until the alarm" value={ours.median_blinks_to_alarm ?? undefined} digits={0} note="typical, after the first 30" />
+        <Figure name="One look" value={b.microseconds_per_look} digits={2} note="microseconds, after the features" />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card title="Who keeps the budget?"><DotRange min={0} max={top} ticks={[0, top / 2, top]} format={f} mark={{ value: target, label: 'the budget' }} rows={rows.map((m) => ({ label: m.method, value: m.false_alarms, ci: [Math.max(0, m.false_alarms - 2 * m.monte_carlo_se), m.false_alarms + 2 * m.monte_carlo_se] as [number, number], strong: m === ours }))} /><p className="mt-3 text-sm text-ink-2">Same evidence for all five; only the threshold rule differs. Bars show the uncertainty from random splits.</p></Card>
+        <Card title="What it costs"><DataTable head={['Method', 'False alarms', 'Drowsy people', 'Drowsy blocks']} strong={rows.indexOf(ours)} rows={rows.map((m) => [m.method, f(m.false_alarms) + (m.over_budget ? ' over' : ''), pct(m.drowsy_people_caught), pct(m.drowsy_blocks_caught)])} /><p className="mt-3 text-sm text-ink-2">Keeping a promise is not free: rules that overshoot the budget also catch more.</p></Card>
+        <Card title="Does the promise survive longer trips?" className="lg:col-span-2"><DataTable head={['Method and what it promises', ...Object.values(long)[0].map((x) => `${x.blocks} block${x.blocks > 1 ? 's' : ''}`)]} strong={1} rows={Object.entries(long).map(([name, v]) => (/ours/.test(name) ? [`${name}: at most ${pct(promise)} of blocks`, ...v.map((x) => f(x.blocks_with_false_alarm))] : [`${name}: at most ${pct(promise)} of trips`, ...v.map((x) => f(x.any_false_alarm))]))} /><p className="mt-3 text-sm text-ink-2">Each row is judged by its own promise. A promise per trip breaks as trips grow; a promise per block does not depend on length. Only {b.data.people_with_at_least['12']} people have 12 blocks, so the last column is rough.</p></Card>
+        <Card title="What each part adds" className="lg:col-span-2"><DataTable head={['Variant', 'False alarms', 'Drowsy people', 'Drowsy blocks', 'Blinks to alarm']} strong={0} rows={b.ablation[budget].map((m) => [m.method, f(m.false_alarms), pct(m.drowsy_people_caught), pct(m.drowsy_blocks_caught), m.median_blinks_to_alarm ?? '—'])} /><p className="mt-3 text-sm text-ink-2">Adding up evidence inside a block brings no measurable gain here. The camera in the app only measures blink length, and there a plain average does as well as a learned model, so that is what runs.</p></Card>
+        <Card title="People needed for a promise"><DataTable head={['False alarms an hour, at most', 'Alert drivers to calibrate on']} rows={b.drivers_needed.map((x) => [x.per_hour, x.drivers])} /></Card>
+        <Limits items={b.limits} />
+      </div>
+    </>
+  );
+};
+
+const TABS: { value: Tab; label: string }[] = [{ value: 'budget', label: 'Alarm Budget' }, { value: 'evidence', label: 'Other models' }, { value: 'retrieval', label: 'Search quality' }];
+/** For researchers and reviewers. In English only, like the paper it feeds. */
+const ResearchPage = () => {
   const [params, setParams] = useSearchParams();
-  const tab = (['evidence', 'retrieval'].includes(params.get('tab') ?? '') ? params.get('tab') : 'vehicle') as Tab;
-  const plate = params.get('v') || (vehicles.find((v) => v.driverId) ?? vehicles[0])?.plateNumber || '';
+  const tab = TABS.find((x) => x.value === params.get('tab'))?.value ?? 'budget';
   const { data, error, reload } = useResearch();
   const body = useRef<HTMLDivElement>(null);
-  const set = (k: string, v: string) => setParams((p) => { p.set(k, v); return p; }, { replace: true });
   return (
-    <Page title="Diagnostics" actions={<>{tab === 'vehicle' && <VehicleSelect vehicles={vehicles} value={plate} onChange={(v) => set('v', v)} />}<Segmented<Tab> label="View" value={tab} options={[{ value: 'vehicle', label: 'This vehicle' }, { value: 'evidence', label: 'Model evidence' }, { value: 'retrieval', label: 'Search quality' }]} onChange={(v) => set('tab', v)} /></>}>
-      <Body key={tab} scope={body}>
-        {tab === 'vehicle' ? <VehicleTab plate={plate} /> : error ? <Card><Empty>{error}</Empty><div className="flex justify-center pb-6"><Button icon={<RotateCcw />} onClick={reload}>Try again</Button></div></Card>
-          : !data ? <div className="space-y-5" role="status" aria-label={label('LOADING')}><Skeleton className="h-8 w-2/3" /><div className="grid grid-cols-2 gap-4 xl:grid-cols-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-32" />)}</div><Skeleton className="h-72" /></div>
-          : tab === 'evidence' ? <EvidenceTab r={data} /> : <RetrievalTab r={data} />}
+    <Page title="Research" actions={<><Link to="/simulator" className="text-sm font-semibold text-accent underline-offset-4 hover:underline">Open the simulator</Link><Segmented<Tab> label="View" value={tab} options={TABS} onChange={(v) => setParams({ tab: v }, { replace: true })} /></>}>
+      <Body key={tab + !!data} scope={body}>
+        {error ? <Card><Empty>{error}</Empty><div className="flex justify-center pb-6"><Button icon={<RotateCcw />} onClick={reload}>Try again</Button></div></Card>
+          : !data ? <div className="space-y-5" role="status" aria-label="Loading"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-72" /></div>
+          : tab === 'budget' ? <BudgetTab r={data} /> : tab === 'evidence' ? <EvidenceTab r={data} /> : <RetrievalTab r={data} />}
       </Body>
     </Page>
   );
 };
 const Body = ({ scope, children }: { scope: React.RefObject<HTMLDivElement | null>; children: React.ReactNode }) => { useEntrance(scope); return <div ref={scope} className="space-y-5">{children}</div>; };
-export default Diagnostics;
+export default ResearchPage;

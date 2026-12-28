@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import { label, plural, short, TONES } from '../lib/format';
 import { FitBadge, type Fitness } from '../components/FitCheck';
 import { STAFF } from '../lib/roles';
+import { t } from '../lib/i18n';
 import { Badge, Bar, Button, Card, Empty, Field, Modal, Page, SearchBox, useToast } from '../components/ui';
 
 interface Driver { fitnessChecks?: Fitness[]; id: string; licenseNumber?: string; safetyRating: number; status: string; user: { name: string; email: string }; vehicles?: { plateNumber: string }[]; _count?: { driverSafetyEvents: number; trips: number } }
@@ -49,15 +50,15 @@ const Drivers = () => {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="truncate font-semibold" title={d.user?.email}>{short(d.user?.name)}</h2>
-                  <p className="truncate text-xs text-muted">{d.vehicles?.[0]?.plateNumber ?? 'No vehicle'}</p>
+                  <p className="truncate text-xs text-muted">{d.vehicles?.[0]?.plateNumber ?? t('No vehicle')}</p>
                 </div>
                 <Badge tone={TONES[d.status]}>{label(d.status)}</Badge>
               </div>
               <div className="space-y-1.5">
-                <div className="flex justify-between text-xs"><span className="text-muted">Safety score</span><span className="tabular-nums">{Math.round(d.safetyRating)}</span></div>
+                <div className="flex justify-between text-xs"><span className="text-muted">{t('Safety score')}</span><span className="tabular-nums">{Math.round(d.safetyRating)}</span></div>
                 <Bar label="Safety score" value={d.safetyRating} tone={d.safetyRating >= 85 ? 'good' : d.safetyRating >= 70 ? 'warn' : 'bad'} />
               </div>
-              {d.fitnessChecks && <div className="flex items-center justify-between text-xs"><span className="text-muted">Fit check</span><FitBadge check={d.fitnessChecks[0]} /></div>}
+              {d.fitnessChecks && <div className="flex items-center justify-between text-xs"><span className="text-muted">{t('Fit check')}</span><FitBadge check={d.fitnessChecks[0]} /></div>}
               <div className="flex h-8 items-center justify-between text-sm tabular-nums text-ink-2">
                 <span>{plural(d._count?.trips ?? 0, 'trip')}</span>
                 <span className="flex items-center gap-1">
@@ -83,13 +84,13 @@ const Drivers = () => {
       )}
       {created && (
         <Modal title="Driver added" onClose={() => setCreated(null)}>
-          <p className="mb-3 text-sm text-ink-2">Share this sign-in now. The password won't be shown again.</p>
+          <p className="mb-3 text-sm text-ink-2">{t("Share this sign-in now. The password won't be shown again.")}</p>
           <div className="space-y-1 rounded-lg border border-line bg-base p-3 text-sm select-all"><p>{created.email}</p><p className="font-semibold">{created.password}</p></div>
         </Modal>
       )}
       {removing && (
-        <Modal title={`Delete ${short(removing.user?.name)}?`} onClose={() => setRemoving(null)}>
-          <p className="mb-5 text-sm text-ink-2">Their sign-in and trips are deleted too.</p>
+        <Modal title={t('Delete {name}?', { name: short(removing.user?.name) })} onClose={() => setRemoving(null)}>
+          <p className="mb-5 text-sm text-ink-2">{t('Their sign-in and trips are deleted too.')}</p>
           <div className="flex justify-end gap-2"><Button onClick={() => setRemoving(null)}>Cancel</Button><Button kind="danger" busy={busy} onClick={remove}>Delete</Button></div>
         </Modal>
       )}

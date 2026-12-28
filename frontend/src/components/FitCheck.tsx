@@ -10,7 +10,7 @@ export interface Fitness { result: 'READY' | 'TIRED' | 'REDO'; medianMs: number;
 /** A check only says something about the next few hours. */
 export const isToday = (c?: Fitness) => !!c && Date.now() - new Date(c.createdAt).getTime() < 12 * 3_600_000;
 export const FitBadge = ({ check }: { check?: Fitness }) =>
-  check && isToday(check) ? <Badge tone={TONES[check.result]}>{label(check.result)} · {check.medianMs} ms</Badge> : <Badge>Not done</Badge>;
+  check && isToday(check) ? <Badge tone={TONES[check.result]}>{label(check.result)}</Badge> : <Badge>Not done</Badge>;
 
 const TOTAL_MS = 60_000, MISS_MS = 3000;
 type Step = 'intro' | 'wait' | 'go' | 'saving' | { result: Fitness['result']; medianMs: number; usualMs: number | null } | { error: string };

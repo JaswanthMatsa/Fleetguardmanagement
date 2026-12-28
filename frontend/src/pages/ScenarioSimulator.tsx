@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { errorText } from '../services/api';
 import type { Factor, Headroom } from '../lib/live';
 import { HeadroomCard, RiskCard } from '../components/Safety';
+import { t } from '../lib/i18n';
 import { Card, Page, Segmented, Slider, Stat, useToast } from '../components/ui';
 
 const PRESETS = {
@@ -15,7 +16,7 @@ type Params = (typeof PRESETS)['Normal'];
 
 const SLIDERS: { key: keyof Params; label: string; min: number; max: number; step: number; show: (v: number) => string }[] = [
   { key: 'speed', label: 'Speed', min: 0, max: 120, step: 1, show: (v) => `${v} km/h` },
-  { key: 'ear', label: 'Eye openness', min: 0.05, max: 0.4, step: 0.01, show: (v) => `${v.toFixed(2)}${v < 0.22 ? ' · closed' : ''}` },
+  { key: 'ear', label: 'Eye openness', min: 0.05, max: 0.4, step: 0.01, show: (v) => `${v.toFixed(2)}${v < 0.22 ? ` · ${t('closed')}` : ''}` },
   { key: 'mar', label: 'Mouth openness', min: 0.1, max: 0.8, step: 0.01, show: (v) => v.toFixed(2) },
   { key: 'steerRate', label: 'Steering', min: 0, max: 50, step: 0.5, show: (v) => `${v.toFixed(1)} °/s` },
   { key: 'latAccel', label: 'Cornering', min: 0, max: 0.6, step: 0.01, show: (v) => `${v.toFixed(2)} g` },

@@ -187,9 +187,47 @@
   "answered_when_it_should": 0.828,
   "refused_when_it_should": 1.0
  },
+ "hindi": {
+  "note": "Hindi and Hinglish questions, written after the word list was fixed. Even positions may be used to improve the word list, odd positions only test it.",
+  "language_detected": 1.0,
+  "dev": {
+   "questions": 12,
+   "recall_at_1": 0.5,
+   "recall_at_3": 1.0,
+   "recall_at_5": 1.0,
+   "mrr_at_10": 0.694,
+   "recall_at_5_95ci": [
+    1.0,
+    1.0
+   ],
+   "mrr_at_10_95ci": [
+    0.5139,
+    0.8611
+   ],
+   "answered": 0.75
+  },
+  "test": {
+   "questions": 12,
+   "recall_at_1": 0.583,
+   "recall_at_3": 0.917,
+   "recall_at_5": 0.917,
+   "mrr_at_10": 0.722,
+   "recall_at_5_95ci": [
+    0.75,
+    1.0
+   ],
+   "mrr_at_10_95ci": [
+    0.5139,
+    0.9028
+   ],
+   "answered": 1.0
+  },
+  "without_word_list_recall_at_5": 0.0,
+  "refused_when_it_should": 1.0
+ },
  "latency": {
-  "p50_ms": 0.317,
-  "p95_ms": 0.395
+  "p50_ms": 0.299,
+  "p95_ms": 0.355
  },
  "backend": "faiss IndexFlatIP",
  "misses": [

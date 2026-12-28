@@ -7,7 +7,9 @@
     "test": "node smoke.js",
     "test:demo": "node demo.js",
     "test:codriver": "node codriver.js",
-    "test:ops": "node ops.js"
+    "test:ops": "node ops.js",
+    "test:languages": "node languages.js",
+    "test:voice": "node voice.js"
   },
   "keywords": [],
   "author": "",

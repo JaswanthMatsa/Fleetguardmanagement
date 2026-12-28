@@ -7,7 +7,8 @@ import { FLEET, STAFF } from './lib/roles';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const LiveTracking = lazy(() => import('./pages/LiveTracking'));
-const Diagnostics = lazy(() => import('./pages/Diagnostics'));
+const VehicleCheck = lazy(() => import('./pages/VehicleCheck'));
+const Research = lazy(() => import('./pages/Research'));
 const Copilot = lazy(() => import('./pages/Copilot'));
 const ScenarioSimulator = lazy(() => import('./pages/ScenarioSimulator'));
 const Vehicles = lazy(() => import('./pages/Vehicles'));
@@ -24,8 +25,10 @@ const App = () => (
       <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
         <Route path="/" element={<ProtectedRoute roles={STAFF}><Dashboard /></ProtectedRoute>} />
         <Route path="/tracking" element={<ProtectedRoute roles={STAFF}><LiveTracking /></ProtectedRoute>} />
-        <Route path="/diagnostics" element={<ProtectedRoute roles={FLEET}><Diagnostics /></ProtectedRoute>} />
-        <Route path="/risk" element={<Navigate to="/diagnostics" replace />} />
+        <Route path="/check" element={<ProtectedRoute roles={FLEET}><VehicleCheck /></ProtectedRoute>} />
+        <Route path="/research" element={<ProtectedRoute roles={FLEET}><Research /></ProtectedRoute>} />
+        <Route path="/diagnostics" element={<Navigate to="/check" replace />} />
+        <Route path="/risk" element={<Navigate to="/check" replace />} />
         <Route path="/copilot" element={<ProtectedRoute roles={FLEET}><Copilot /></ProtectedRoute>} />
         <Route path="/simulator" element={<ProtectedRoute roles={STAFF}><ScenarioSimulator /></ProtectedRoute>} />
         <Route path="/vehicles" element={<ProtectedRoute roles={FLEET}><Vehicles /></ProtectedRoute>} />

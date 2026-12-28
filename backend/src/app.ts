@@ -1,5 +1,6 @@
 import express, { Request, Response, NextFunction } from 'express';
 import aiRoutes from './routes/ai.routes';
+import settingsRoutes from './routes/settings.routes';
 import { MlClient } from './services/ml.client';
 import cors from 'cors';
 import { ENV } from './config/env';
@@ -71,6 +72,7 @@ export const createApp = () => {
   app.use('/api/analytics', authenticateJwt, staffOnly, analyticsRoutes);
   app.use('/api/simulation', authenticateJwt, staffOnly, simulationRoutes);
   app.use('/api/geofences', authenticateJwt, staffOnly, geofenceRoutes);
+  app.use('/api/settings', authenticateJwt, staffOnly, settingsRoutes);
   app.use('/api/notifications', authenticateJwt, staffOnly, notificationRoutes);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

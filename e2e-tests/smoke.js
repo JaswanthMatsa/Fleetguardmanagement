@@ -24,18 +24,22 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 
   const visit = async (page, path) => { await page.goto(URL + path); await page.waitForTimeout(1500); };
 
   const admin = await open('admin@fleetguard.ai', 'admin123');
-  for (const [path, title] of [['/tracking', 'Live'], ['/diagnostics', 'Diagnostics'], ['/copilot', 'Copilot'], ['/simulator', 'Simulator'], ['/vehicles', 'Vehicles'], ['/trips', 'Trips'], ['/drivers', 'Drivers'], ['/incidents', 'Incidents'], ['/settings', 'Settings']]) {
+  for (const [path, title] of [['/tracking', 'Live'], ['/check', 'Vehicle check'], ['/copilot', 'Ask Buddy'], ['/research', 'Research'], ['/simulator', 'Simulator'], ['/vehicles', 'Vehicles'], ['/trips', 'Trips'], ['/drivers', 'Drivers'], ['/incidents', 'Incidents'], ['/settings', 'Settings']]) {
     await visit(admin, path);
     check(`${title} opens`, (await admin.textContent('h1')) === title);
     await shot(admin, title.toLowerCase());
   }
 
   await visit(admin, '/');
-  check('home shows the state of the fleet in words', /steady|watching|need|driving/i.test(await admin.textContent('h1')));
+  check('home shows the state of the fleet in words', /steady|tired|need|driving/i.test(await admin.textContent('h1')));
   await shot(admin, 'home');
   await visit(admin, '/risk');
-  check('old risk address still works', admin.url().includes('/diagnostics'));
-  for (const [tab, sign] of [['Model evidence', 'Against the baselines'], ['Search quality', 'Search methods']]) {
+  check('old risk address still works', admin.url().includes('/check'));
+  check('the verdict is in plain words', /Safe to keep driving|getting tired|not driving|Stop this vehicle/.test(await admin.textContent('h2[role=status]')));
+  check('no research jargon on everyday pages', !/SHAP|LightGBM|AUC|log-odds|RAG|BM25/.test(await admin.textContent('main')));
+  await visit(admin, '/research');
+  await admin.waitForSelector('text=Who keeps the budget?');
+  for (const [tab, sign] of [['Other models', 'Against the baselines'], ['Search quality', 'Search methods']]) {
     await admin.click(`button:text-is("${tab}")`);
     await admin.waitForSelector(`text=${sign}`);
     check(`${tab} shows results`, true);
@@ -44,15 +48,15 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 
   await admin.fill('#ask', 'How do I find an air leak in the brakes?');
   await admin.keyboard.press('Enter');
   await admin.waitForSelector('[aria-label=Sources] article');
-  check('copilot answers with a cited source', (await admin.locator('main [aria-label^="Source "]').count()) > 0 && /MAN-01/.test(await admin.textContent('[aria-label=Sources]')));
+  check('copilot answers with a cited source', (await admin.locator('main [aria-label^="Source "]').count()) > 0 && /air leak/i.test(await admin.textContent('[aria-label=Sources]')));
   await admin.fill('#ask', 'Who won the cricket world cup in 2011?');
   await admin.keyboard.press('Enter');
   await admin.waitForSelector('text=I could not find this');
   check('copilot refuses what it cannot know', true);
   await visit(admin, '/vehicles');
   await admin.click('[aria-label^="Guard Buddy."]');
-  await admin.click('nav[aria-label="Go to"] button:has-text("Diagnostics")');
-  await admin.waitForURL('**/diagnostics');
+  await admin.click('nav[aria-label="Go to"] button:has-text("Vehicle check")');
+  await admin.waitForURL('**/check');
   check('Guard Buddy guides to a page', true);
   await admin.keyboard.press('Escape');
   const [report] = await Promise.all([admin.waitForEvent('download'), admin.click('button:has-text("PDF report")')]);
@@ -63,8 +67,9 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 
   await admin.click('dialog button[type=submit]');
   await admin.waitForSelector('dialog', { state: 'detached', timeout: 30000 });
   await admin.waitForSelector('main >> text=Driving');
+  await admin.click('summary:has-text("Demo controls")');
   await admin.click('button:has-text("50×")');
-  const read = () => admin.textContent('section:has(h2:text-is("Driver headroom"))');
+  const read = () => admin.textContent('section:has(h2:text-is("Alertness"))');
   const before = await read();
   await admin.click('button:text-is("Swerve")');
   await admin.waitForTimeout(4000);
@@ -96,6 +101,13 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 
   await admin.click('dialog button:text-is("Delete")');
   await admin.waitForSelector(`h2:text-is("${plate}")`, { state: 'detached' });
   check('vehicle added and deleted', true);
+
+  await visit(admin, '/settings');
+  await admin.click('[role=radio]:has-text("Quiet")');
+  await admin.waitForSelector('[role=radio][aria-checked=true]:has-text("Quiet")');
+  await admin.reload(); await admin.waitForSelector('[role=radio][aria-checked=true]:has-text("Quiet")');
+  check('alarm budget is saved', true);
+  await admin.click('[role=radio]:has-text("Balanced")');
 
   await visit(admin, '/incidents');
   if (await admin.locator('[aria-label="Mark seen"]').count()) {
@@ -144,7 +156,7 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 
   check('driver is kept out of settings', driver.url().endsWith('/cab'));
 
   const mobile = await open('admin@fleetguard.ai', 'admin123', phone);
-  for (const path of ['/', '/diagnostics', '/diagnostics?tab=evidence', '/copilot', '/tracking', '/incidents', '/vehicles', '/trips', '/simulator', '/settings']) {
+  for (const path of ['/', '/check', '/research', '/copilot', '/tracking', '/incidents', '/vehicles', '/trips', '/simulator', '/settings']) {
     await visit(mobile, path);
     const over = await mobile.evaluate(() => { const m = document.querySelector('main'); return m.scrollWidth - m.clientWidth; });
     check(`${path} fits a phone`, over <= 0, `overflows ${over}px`);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Crosshair, Maximize2 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { t } from '../lib/i18n';
 import { Button } from './ui';
 
 export type LatLng = [number, number];
@@ -54,7 +55,7 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, stop
   const [stopName, stopLat, stopLng] = [stop?.name, stop?.latitude, stop?.longitude];
   useEffect(() => {
     if (!map.current || stopLat === undefined || stopLng === undefined) return;
-    const pin = L.circleMarker([stopLat, stopLng], { radius: 9, fillColor: '#4a6b45', color: '#ffffff', weight: 3, fillOpacity: 1 }).bindTooltip(document.createTextNode(stopName || 'Safe stop') as unknown as HTMLElement, { permanent: true, direction: 'top', offset: [0, -8] }).addTo(map.current);
+    const pin = L.circleMarker([stopLat, stopLng], { radius: 9, fillColor: '#4a6b45', color: '#ffffff', weight: 3, fillOpacity: 1 }).bindTooltip(document.createTextNode(stopName || t('Safe stop')) as unknown as HTMLElement, { permanent: true, direction: 'top', offset: [0, -8] }).addTo(map.current);
     return () => { pin.remove(); };
   }, [stopName, stopLat, stopLng]);
 

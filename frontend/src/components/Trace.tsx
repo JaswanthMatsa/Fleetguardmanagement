@@ -1,5 +1,6 @@
 import type { Tone } from '../lib/format';
 import type { Headroom } from '../lib/live';
+import { t } from '../lib/i18n';
 
 export const INK: Record<Tone, string> = { good: 'var(--color-good)', warn: 'var(--color-warn)', bad: 'var(--color-bad)', info: 'var(--color-accent)', mute: 'var(--color-faint)' };
 
@@ -27,7 +28,7 @@ export const Trace = ({ data, tone, className = 'h-32' }: { data?: Headroom; ton
 
 export const RouteLine = ({ progress, from, to }: { progress: number; from: string; to: string }) => (
   <div className="min-w-0">
-    <div className="flex justify-between gap-3 text-sm"><span className="truncate">{from || 'No trip'}</span><span className="truncate text-muted">{to}</span></div>
+    <div className="flex justify-between gap-3 text-sm"><span className="truncate">{from || t('No trip')}</span><span className="truncate text-muted">{to}</span></div>
     <div className="relative mt-2 h-0.5 bg-ink/15" role="meter" aria-label="Trip progress" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
       <div className="h-full bg-ink" style={{ width: `${progress}%` }} />
       <span className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink ring-2 ring-surface" style={{ left: `clamp(4px, ${progress}%, calc(100% - 4px))` }} />

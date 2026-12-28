@@ -64,7 +64,7 @@ export interface Band { heartRate: number | null; usual: number | null; still: b
 
 export interface CoDriver { state: 'asking' | 'answered' | 'no_answer'; id: number; secondsLeft: number; answeredSec: number | null; quiet: boolean }
 
-export interface Blinks { state: 'learning' | 'usual' | 'slow'; learned: number; need: number; ms: number | null; usualMs: number | null }
+export interface Blinks { state: 'learning' | 'usual' | 'slow'; learned: number; need: number; ms: number | null; usualMs: number | null; closeness?: number; simulated?: boolean }
 export interface Stop { name: string; kind: 'REST' | 'FUEL' | 'TOWN'; latitude: number; longitude: number; km: number }
 
 export interface Safety {

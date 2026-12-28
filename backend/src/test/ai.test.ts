@@ -60,7 +60,7 @@ const main = async () => {
   (ForecastEngine as any).updateAndForecast = spy;
   check('reading risk adds nothing to the forecast', cycles === 0 && latest[0]?.vehicleId === v.id, { cycles, latest });
 
-  const ans: any = await (await call('/api/ai/copilot', staff, { question: `Is ${v.plateNumber} safe to drive?` })).json();
+  const ans: any = await (await call('/api/ai/copilot', staff, { question: `Why would ${v.plateNumber} lose brake pressure?` })).json();
   const sent = asked[asked.length - 1];
   check('a plate in the question picks the vehicle', ans.vehicle === v.plateNumber && sent.focus === v.plateNumber && sent.context.length > 1);
   const text = JSON.stringify(sent);
@@ -69,6 +69,19 @@ const main = async () => {
   check('bad stage filter is a 400, odd limit is fine', (await call('/api/safety/events?stage=abc', staff)).status === 400 && (await call('/api/safety/events?limit=abc', staff)).status === 200);
   const pdf = await call(`/api/ai/vehicles/${v.plateNumber}/report`, staff);
   check('diagnostic PDF', pdf.status === 200 && Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString() === '%PDF-');
+
+  const { detectLang, intentOf } = await import('../services/buddy.service');
+  const langs: [string, string][] = [['gaadi ka haal kya hai', 'hi'], ['सब ठीक है?', 'hi'], ['kaun sa driver thaka hai', 'hi'], ['How is my fleet?', 'en'], ['What do I do about the main brake?', 'en'], ['Is the truck so hot?', 'en']];
+  check('Hindi, Hinglish and English are told apart', langs.every(([q, l]) => detectLang(q) === l), langs.map(([q]) => detectLang(q)));
+  const intents: [string, string | null][] = [['How is my fleet?', 'status'], ['meri gaadiyon ka haal batao', 'status'], ['सब ठीक है क्या?', 'status'], ['Which vehicle needs attention first?', 'attention'], ['सबसे पहले किस गाड़ी पर ध्यान दूँ?', 'attention'], ['How many open incidents are there?', 'alerts'], ['aaj kitne alert aaye', 'alerts'], ['कौन सा ड्राइवर थका है?', 'tired'], ['Koi driver so raha hai? neend mein kaun hai', 'tired'], ['कोई सलाह दो', 'advice'],
+    ['How do I find an air leak?', null], ['What should I do first after a fatigue alert?', null], ['टायर फट जाए तो क्या करें?', null], ['Will coffee keep a driver awake?', null], ['Has a driver fallen asleep on a night run before?', null]];
+  check('fleet questions go to live data, others to the guides', intents.every(([q, i]) => intentOf(q) === i), intents.filter(([q, i]) => intentOf(q) !== i).map(([q]) => [q, intentOf(q)]));
+  const before = asked.length;
+  const hi: any = await (await call('/api/ai/copilot', staff, { question: 'meri gaadiyon ka haal kya hai?' })).json();
+  const en: any = await (await call('/api/ai/copilot', staff, { question: 'How is my fleet?' })).json();
+  check('live answers in the language of the question, without the ML service', asked.length === before && hi.lang === 'hi' && /[\u0900-\u097F]/.test(hi.answer.summary) && en.lang === 'en' && /incident/.test(en.answer.summary) && hi.generator.mode === 'live', { hi, en });
+  const set = (level: string, t: string) => fetch(`${base}/api/settings/alarm`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ level }) });
+  check('alarm budget: saved, checked, staff only', (await set('quiet', staff)).status === 200 && (await set('loud', staff)).status === 400 && (await set('early', token('DRIVER'))).status === 403 && ((await (await call('/api/settings/alarm', staff)).json()) as any).level === 'quiet');
 
   const codes = await Promise.all(Array.from({ length: 24 }, () => call('/api/ai/copilot', token('ADMIN', 'busy'), { question: 'hello there' }).then((r) => r.status)));
   check('one user cannot use up the free LLM quota', codes.filter((c) => c === 429).length === 4, codes);

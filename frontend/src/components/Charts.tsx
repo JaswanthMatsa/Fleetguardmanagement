@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { t } from '../lib/i18n';
 
 /** Small charts drawn to one set of rules: thin marks, quiet grid, names in ink rather than in colour. */
 export const SERIES = ['var(--color-c1)', 'var(--color-c2)', 'var(--color-c3)', 'var(--color-c4)'];
@@ -26,8 +27,8 @@ export const Contributions = ({ items, unit, compact }: { items: { label: string
         })}
       </ul>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><i className="size-2 rounded-sm" style={{ background: 'var(--color-c2)' }} />Lowers risk</span>
-        <span className="flex items-center gap-1.5"><i className="size-2 rounded-sm" style={{ background: 'var(--color-c1)' }} />Raises risk</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-sm" style={{ background: 'var(--color-c2)' }} />{t('Lowers risk')}</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-sm" style={{ background: 'var(--color-c1)' }} />{t('Raises risk')}</span>
         <span>{unit}</span>
       </p>
     </div>

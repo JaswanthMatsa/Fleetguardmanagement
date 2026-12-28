@@ -306,3 +306,10 @@ model Geofence {
   polygon   String // JSON [[lat, lng], ...]
   createdAt DateTime @default(now())
 }
+
+/// Choices that apply to the whole fleet, such as how often an alert driver may be disturbed.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

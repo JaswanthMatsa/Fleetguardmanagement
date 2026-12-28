@@ -12,6 +12,11 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.1",
     "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/noto-sans-bengali": "^6.0.0",
+    "@fontsource-variable/noto-sans-devanagari": "^6.0.0",
+    "@fontsource-variable/noto-sans-gurmukhi": "^6.0.0",
+    "@fontsource-variable/noto-sans-tamil": "^6.0.0",
+    "@fontsource-variable/noto-sans-telugu": "^6.0.0",
     "@gsap/react": "^2.1.2",
     "@types/leaflet": "^1.9.22",
     "axios": "^1.19.0",

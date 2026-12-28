@@ -5,6 +5,7 @@ import { API_URL } from '../lib/backend';
 import type { Blinks } from '../lib/live';
 import { chime, unlock } from '../lib/chime';
 import type { Tone } from '../lib/format';
+import { t } from '../lib/i18n';
 import { Badge, Button, Card } from './ui';
 
 interface Status { edge_worker_status?: string; camera_active?: boolean; current_stage?: number; ear?: number; face_detected?: boolean; drowsiness_injected?: boolean }
@@ -53,7 +54,7 @@ export const AdasCameraFeed = ({ driving, blinks, driverId, notify }: { driving:
     <Card title="Cab camera" aside={on ? <Badge tone={s.face_detected ? tone : 'mute'}>{s.face_detected ? text : 'No face'}</Badge> : <Badge>{online ? 'Off' : 'Offline'}</Badge>}>
       <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-base">
         {on ? (
-          <img key={streamKey} src={`${API_URL}/adas/stream?k=${streamKey}&token=${encodeURIComponent(localStorage.getItem('token') ?? '')}`} alt="Driver in the cab" className="h-full w-full object-cover" onError={() => setTimeout(() => setStreamKey((k) => k + 1), 2000)} />
+          <img key={streamKey} src={`${API_URL}/adas/stream?k=${streamKey}&token=${encodeURIComponent(localStorage.getItem('token') ?? '')}`} alt={t('Driver in the cab')} className="h-full w-full object-cover" onError={() => setTimeout(() => setStreamKey((k) => k + 1), 2000)} />
         ) : <VideoOff className="size-8 text-faint" />}
       </div>
       <div className="mt-3 flex items-center gap-2">
@@ -63,10 +64,10 @@ export const AdasCameraFeed = ({ driving, blinks, driverId, notify }: { driving:
       </div>
       {on && blinks && (
         <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-sm">
-          <span className="text-muted">Blinks</span>
+          <span className="text-muted">{t('Blinks')}</span>
           <span className="flex items-center gap-1">
-            <Badge tone={blinks.state === 'slow' ? 'warn' : blinks.state === 'usual' ? 'good' : 'mute'}>{blinks.state === 'learning' ? `Learning ${blinks.learned}/${blinks.need}` : `${blinks.state === 'slow' ? 'Slower than usual' : 'Usual'}${blinks.ms ? ` · ${blinks.ms} ms` : ''}`}</Badge>
-            <button type="button" aria-label="Learn again" title="Learn again" onClick={relearn} className="-mr-2 rounded-lg p-2 text-muted hover:text-ink"><RotateCcw className="size-4" /></button>
+            <Badge tone={blinks.state === 'slow' ? 'warn' : blinks.state === 'usual' ? 'good' : 'mute'}>{blinks.state === 'learning' ? `${t('Learning')} ${blinks.learned}/${blinks.need}` : blinks.state === 'slow' ? 'Slower than usual' : 'Usual'}</Badge>
+            <button type="button" aria-label={t('Learn again')} title={t('Learn again')} onClick={relearn} className="-mr-2 rounded-lg p-2 text-muted hover:text-ink"><RotateCcw className="size-4" /></button>
           </span>
         </div>
       )}

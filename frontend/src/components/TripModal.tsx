@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import api, { errorText } from '../services/api';
 import { INDIAN_CITIES } from '../data/indian-cities';
 import { short } from '../lib/format';
+import { t } from '../lib/i18n';
 import { FitBadge, isToday, type Fitness } from './FitCheck';
 import { Button, Modal, Segmented, Select, Slider } from './ui';
 
@@ -63,12 +64,12 @@ export const TripModal = ({ plate, driverId, onClose, onStarted }: { plate: stri
   };
 
   return (
-    <Modal title={`New trip · ${plate}`} onClose={onClose}>
+    <Modal title={`${t('New trip')} · ${plate}`} onClose={onClose}>
       <form onSubmit={start} className="space-y-4">
         <Select label="Driver" value={driver} onChange={(e) => setDriver(e.target.value)}>
           {drivers.map((d) => <option key={d.id} value={d.id}>{short(d.user?.name)}</option>)}
         </Select>
-        <div className="flex items-center justify-between text-sm"><span className="text-muted">Fit check</span><FitBadge check={check} /></div>
+        <div className="flex items-center justify-between text-sm"><span className="text-muted">{t('Fit check')}</span><FitBadge check={check} /></div>
         <Segmented label="Route type" value={mode} onChange={setMode} options={[{ value: 'city', label: 'Cities' }, { value: 'corridor', label: 'Highway' }]} />
         {mode === 'city' ? (
           <div className="grid grid-cols-2 gap-3"><CitySelect label="From" value={from} onChange={setFrom} /><CitySelect label="To" value={to} onChange={setTo} /></div>
@@ -78,9 +79,9 @@ export const TripModal = ({ plate, driverId, onClose, onStarted }: { plate: stri
           </Select>
         )}
         <Slider label="Cruising speed" min={30} max={110} value={speed} display={`${speed} km/h`} onChange={setSpeed} />
-        {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+        {error && <p role="alert" className="text-sm text-bad">{t(error)}</p>}
         <Button type="submit" kind="primary" busy={busy} disabled={mode === 'city' ? from === to : !corridor} className="w-full">
-          {tired ? 'Start anyway' : 'Start'}{mode === 'city' && route ? ` · ${Math.round(route.distanceKm)} km, ${route.durationHours.toFixed(1)} h` : ''}
+          {t(tired ? 'Start anyway' : 'Start')}{mode === 'city' && route ? ` · ${Math.round(route.distanceKm)} km, ${route.durationHours.toFixed(1)} h` : ''}
         </Button>
       </form>
     </Modal>

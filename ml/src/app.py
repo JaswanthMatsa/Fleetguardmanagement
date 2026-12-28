@@ -46,6 +46,7 @@ class Ask(BaseModel):
     question: str = Field(min_length=3, max_length=600)
     top_k: int = Field(5, ge=1, le=10)
     context: list[ContextDoc] = Field(default_factory=list, max_length=60)
+    lang: str | None = Field(None, pattern="^(en|hi)$", description="Reply language. Without it, the language of the question")
     focus: str | None = Field(None, max_length=60, description="Plate whose live records must be among the sources")
 
 
@@ -79,7 +80,7 @@ def maintenance_risk(vehicle: str):
 
 @app.post("/copilot")
 def ask(q: Ask):
-    return copilot.ask(q.question, [c.model_dump() for c in q.context], q.top_k, q.focus)
+    return copilot.ask(q.question, [c.model_dump() for c in q.context], q.top_k, q.focus, q.lang)
 
 
 @app.post("/retrieve")

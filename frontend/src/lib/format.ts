@@ -1,3 +1,4 @@
+import { locale, t } from './i18n';
 import { INDIAN_CITIES } from '../data/indian-cities';
 
 /** "Rajesh Kumar (Senior Pilot)" → "Rajesh Kumar" */
@@ -13,14 +14,14 @@ const LABELS: Record<string, string> = {
   ACKNOWLEDGED: 'Seen', NO_RESPONSE: 'No answer', READY: 'Ready', TIRED: 'Tired', REDO: 'Redo', ZONE_ENTRY: 'Entered zone', OFF_ROUTE: 'Off route'
 };
 export const label = (s?: string) =>
-  s ? LABELS[s] ?? (s.charAt(0) + s.slice(1).toLowerCase()).replace(/_/g, ' ') : '—';
+  s ? t(LABELS[s] ?? (s.charAt(0) + s.slice(1).toLowerCase()).replace(/_/g, ' ')) : '—';
 
 export const when = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+  iso ? new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 
 export const duration = (sec: number) => (sec >= 60 ? `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s` : `${Math.round(sec)}s`);
 
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, word: string) => t(n === 1 ? `{n} ${word}` : `{n} ${word}s`, { n });
 
 export type Tone = 'good' | 'warn' | 'bad' | 'info' | 'mute';
 export const TONES: Record<string, Tone> = {
@@ -34,4 +35,4 @@ export const TONES: Record<string, Tone> = {
 /** Risk uses LOW for "good", unlike headroom. */
 export const riskTone = (l?: string): Tone => (l === 'LOW' ? 'good' : l === 'MODERATE' ? 'warn' : l ? 'bad' : 'mute');
 
-export const riskLabel = (l?: string) => (l === 'MODERATE' ? 'Medium' : label(l));
+export const riskLabel = (l?: string) => (l === 'MODERATE' ? t('Medium') : label(l));

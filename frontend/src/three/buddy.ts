@@ -7,7 +7,7 @@ const GLOW: Record<Mood, string> = { calm: STATE_COLOR.good, watch: STATE_COLOR.
 
 /** Guard Buddy: a clay road-safety mascot built from a few primitives, so there is nothing to download. */
 export const createBuddy = (box: HTMLElement, still: boolean, lost: () => void) => {
-  let mood: Mood = 'calm', hop = 0;
+  let mood: Mood = 'calm', hop = 0, talking = false;
   const look = { x: 0, y: 0 };
   const sage = clay('#aec29f'), sageDark = clay('#94ab85'), cream = clay('#fff8ec'), terracotta = clay('#d8835f'), ink = clay('#39434a', { roughness: 0.35 }), white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   const glow = clay(GLOW.calm, { emissive: GLOW.calm, emissiveIntensity: 0.35 });
@@ -92,7 +92,8 @@ export const createBuddy = (box: HTMLElement, still: boolean, lost: () => void) 
         e.position.x = (i ? 0.3 : -0.3) + head.rotation.y * 0.09;
         e.position.y = 0.02 - head.rotation.x * 0.12;
       });
-      mouth.scale.setScalar(ease(mouth.scale.x, mood === 'alert' ? 0.62 : 1, 8, dt));
+      const open = talking ? 0.7 + 0.9 * Math.abs(Math.sin(t * 9) * Math.sin(t * 5.3)) : 1; // the mouth moves while the voice speaks
+      mouth.scale.set(ease(mouth.scale.x, mood === 'alert' ? 0.62 : 1, 8, dt), ease(mouth.scale.y, (mood === 'alert' ? 0.62 : 1) * open, 20, dt), 1);
       mouth.rotation.z = ease(mouth.rotation.z, mood === 'alert' ? 0 : Math.PI, 8, dt);
 
       arms.forEach((a, i) => {
@@ -124,6 +125,7 @@ export const createBuddy = (box: HTMLElement, still: boolean, lost: () => void) 
   return {
     setMood: (m: Mood) => { if (m === 'alert' && mood !== 'alert') hop = 1; mood = m; target.set(GLOW[m]); if (still) { glow.color.copy(target); stage.wake(); } },
     greet: () => { hop = 1; },
+    talk: (on: boolean) => { talking = on; },
     dispose: () => { window.removeEventListener('pointermove', point); stage.dispose(); for (const m of [sage, sageDark, cream, terracotta, ink, white, glow]) m.dispose(); }
   };
 };

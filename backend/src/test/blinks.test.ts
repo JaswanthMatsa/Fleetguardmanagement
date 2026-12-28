@@ -19,5 +19,23 @@ total = 0;
 check('camera restart does not break it', B.update('a', { total: 0, recent: [] }, now)!.state === 'usual');
 fresh('t'); B.checked('t', true);
 check('never learns from a tired driver', blink('t', 30, 300).learned === 0);
+// The promise itself, on simulated alert drivers: independent blinks, so far easier than real life. It checks the wiring, not the science.
+import config from '../config/alarm-budget.json';
+let warnings = 0, blocks = 0;
+for (let d = 0; d < 40; d++) {
+  const id = `alert-${d}`;
+  B.seed(id, { n: NEED, mean: 180, m2: 1600 * (NEED - 1) });
+  total = 0; B.update(id, { total: 0, recent: [] }, now);
+  let was = false;
+  for (let i = 0; i < 1030; i++) {
+    const s = B.update(id, { total: ++total, recent: [180 + (Math.random() + Math.random() + Math.random() - 1.5) * 80] }, (now += 3000))!;
+    if (s.state === 'slow' && !was) warnings++;
+    was = s.state === 'slow';
+  }
+  blocks += 50;
+}
+check('alert drivers stay inside the budget', warnings / blocks <= config.levels.balanced.budget);
+B.seed('w', { n: NEED, mean: 180, m2: 1600 * (NEED - 1) }); total = 0; B.update('w', { total: 0, recent: [] }, now);
+check('closeness grows before the warning', blink('w', 32, 200).closeness > 0.4 && blink('w', 1, 200).state === 'usual');
 console.log(failed ? `${failed} failed` : 'All passed');
 process.exit(failed ? 1 : 0);

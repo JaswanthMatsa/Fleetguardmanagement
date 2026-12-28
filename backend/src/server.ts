@@ -5,6 +5,7 @@ import { setupSocketIO } from './socket/telemetry.socket';
 import { GeofenceService } from './services/geofence.service';
 import { TelemetrySimulator } from './services/telemetry.simulator';
 import { MqttIngestService } from './services/mqtt-ingest.service';
+import { BlinkService } from './services/blink.service';
 import { startRetention } from './services/retention.service';
 import { AlertDispatchService } from './services/alert-dispatch.service';
 
@@ -17,6 +18,7 @@ server.listen(ENV.PORT, '0.0.0.0', async () => {
   console.log(`  Database: ${ENV.DATABASE_URL.replace(/\/\/[^@/]*@/, '//***@')}`);
   console.log(`  Alert channels: ${AlertDispatchService.channels().join(', ') || 'none'}`);
   await GeofenceService.refresh();
+  await BlinkService.loadLevel();
   await TelemetrySimulator.start();
   MqttIngestService.start();
   startRetention();

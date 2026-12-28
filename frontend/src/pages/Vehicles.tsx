@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useLive } from '../lib/live';
 import { label, short, TONES, type Tone } from '../lib/format';
 import { STAFF } from '../lib/roles';
+import { t } from '../lib/i18n';
 import { Badge, Bar, Button, Card, Empty, Field, Modal, Page, SearchBox, useToast } from '../components/ui';
 
 interface Vehicle { id: string; plateNumber: string; model: string; manufacturer: string; status: string; healthScore: number; fuelLevel: number; driver?: { user?: { name: string } } }
@@ -52,12 +53,12 @@ const Vehicles = () => {
                 </div>
                 {([['Fuel', fuel], ['Health', v.healthScore]] as const).map(([name, value]) => (
                   <div key={name} className="space-y-1.5">
-                    <div className="flex justify-between text-xs"><span className="text-muted">{name}</span><span className="tabular-nums">{Math.round(value)}%</span></div>
+                    <div className="flex justify-between text-xs"><span className="text-muted">{t(name)}</span><span className="tabular-nums">{Math.round(value)}%</span></div>
                     <Bar label={name} value={value} tone={level(value)} />
                   </div>
                 ))}
                 <div className="flex h-8 items-center justify-between text-sm">
-                  <span className="truncate text-ink-2">{short(v.driver?.user?.name) || <span className="text-muted">No driver</span>}</span>
+                  <span className="truncate text-ink-2">{short(v.driver?.user?.name) || <span className="text-muted">{t('No driver')}</span>}</span>
                   <span className="flex items-center gap-1 tabular-nums">
                     {live && `${Math.round(live.speed)} km/h`}
                     {user?.role === 'ADMIN' && (
@@ -81,8 +82,8 @@ const Vehicles = () => {
         </Modal>
       )}
       {removing && (
-        <Modal title={`Delete ${removing.plateNumber}?`} onClose={() => setRemoving(null)}>
-          <p className="mb-5 text-sm text-ink-2">Its trips and telemetry are deleted too.</p>
+        <Modal title={t('Delete {name}?', { name: removing.plateNumber })} onClose={() => setRemoving(null)}>
+          <p className="mb-5 text-sm text-ink-2">{t('Its trips and readings are deleted too.')}</p>
           <div className="flex justify-end gap-2">
             <Button onClick={() => setRemoving(null)}>Cancel</Button>
             <Button kind="danger" busy={busy} onClick={() => act(() => api.delete(`/vehicles/${removing.id}`), 'Vehicle deleted', () => setRemoving(null))}>Delete</Button>

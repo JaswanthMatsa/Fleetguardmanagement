@@ -3,13 +3,14 @@ import { KeyRound, Plus, Trash2 } from 'lucide-react';
 import api, { errorText } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { label, short, type Tone } from '../lib/format';
+import { t } from '../lib/i18n';
 import { Button, Card, Field, Modal, Select } from './ui';
 
 interface Person { id: string; name: string; email: string; role: string }
 const BLANK = { name: '', email: '', role: 'FLEET_MANAGER' };
 
 /** Office logins. Drivers have their own page. */
-export const Team = ({ notify }: { notify: (t: string, tone?: Tone) => void }) => {
+export const Team = ({ notify }: { notify: (text: string, tone?: Tone) => void }) => {
   const me = useAuth().user;
   const [people, setPeople] = useState<Person[]>([]);
   const [form, setForm] = useState<typeof BLANK | null>(null);
@@ -51,14 +52,14 @@ export const Team = ({ notify }: { notify: (t: string, tone?: Tone) => void }) =
         </Modal>
       )}
       {asking && (
-        <Modal title={asking.what === 'delete' ? `Delete ${short(asking.person.name)}?` : `New password for ${short(asking.person.name)}?`} onClose={() => setAsking(null)}>
-          <p className="mb-4 text-sm text-ink-2">They will be signed out.</p>
+        <Modal title={t(asking.what === 'delete' ? 'Delete {name}?' : 'New password for {name}?', { name: short(asking.person.name) })} onClose={() => setAsking(null)}>
+          <p className="mb-4 text-sm text-ink-2">{t('They will be signed out.')}</p>
           <Button kind={asking.what === 'delete' ? 'danger' : 'primary'} busy={busy} className="w-full" onClick={confirm}>{asking.what === 'delete' ? 'Delete' : 'Create password'}</Button>
         </Modal>
       )}
       {login && (
         <Modal title="Sign-in details" onClose={() => setLogin(null)}>
-          <dl className="space-y-3 text-sm"><div><dt className="text-muted">Email</dt><dd className="font-medium">{login.email}</dd></div><div><dt className="text-muted">Password, shown once</dt><dd className="select-all font-mono text-lg">{login.tempPassword}</dd></div></dl>
+          <dl className="space-y-3 text-sm"><div><dt className="text-muted">{t('Email')}</dt><dd className="font-medium">{login.email}</dd></div><div><dt className="text-muted">{t('Password, shown once')}</dt><dd className="select-all font-mono text-lg">{login.tempPassword}</dd></div></dl>
         </Modal>
       )}
     </Card>

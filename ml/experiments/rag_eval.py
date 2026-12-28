@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from common import ci, r, save
 from fleetguard_ml.copilot import MIN_COVERAGE
+from fleetguard_ml.language import detect, to_english
 from fleetguard_ml.paths import KNOWLEDGE, SEED
 from fleetguard_ml.rag.chunk import chunk_fixed, load_knowledge, read_document
 from fleetguard_ml.rag.embed import LsaEmbedder
@@ -31,8 +32,19 @@ def summary(m):
     return {k: r(m[:, i].mean(), 3) for i, k in enumerate(("recall_at_1", "recall_at_3", "recall_at_5", "mrr_at_10"))} | {"recall_at_5_95ci": ci(b[:, 2]), "mrr_at_10_95ci": ci(b[:, 3])}
 
 
+def hindi(ix, q):
+    """The same index, asked in Hindi and Hinglish through the word list in fleetguard_ml/language.py."""
+    find = lambda t: ix.search(to_english(t), 10)  # noqa: E731
+    out = {"note": q["hindi_note"], "language_detected": r(np.mean([detect(t) == "hi" for t, _ in q["hindi"]] + [detect(t) == "en" for t, _ in q["answerable"]]), 3)}
+    for name, qs in (("dev", q["hindi"][0::2]), ("test", q["hindi"][1::2])):
+        out[name] = {"questions": len(qs), **summary(score([[{h.chunk.id} for h in find(t)] for t, _ in qs], [g for _, g in qs])), "answered": r(np.mean([max(h.coverage for h in find(t)[:5]) >= MIN_COVERAGE for t, _ in qs]), 3)}
+    out["without_word_list_recall_at_5"] = r(np.mean(score([[{h.chunk.id} for h in ix.search(t, 10)] for t, _ in q["hindi"][1::2]], [g for _, g in q["hindi"][1::2]])[:, 2]), 3)
+    out["refused_when_it_should"] = r(np.mean([max(h.coverage for h in find(t)[:5]) < MIN_COVERAGE for t in q["hindi_unanswerable"]]), 3)
+    return out
+
+
 def main():
-    q = json.loads((Path(__file__).parent / "rag_questions.json").read_text())
+    q = json.loads((Path(__file__).parent / "rag_questions.json").read_text(encoding="utf-8"))
     dev, test = q["answerable"][0::2], q["answerable"][1::2]
     no_dev, no_test = q["unanswerable"][0::2], q["unanswerable"][1::2]
     chunks = load_knowledge(KNOWLEDGE)
@@ -70,6 +82,7 @@ def main():
         "data": {"documents": len(docs), "chunks": len(chunks), "questions_dev": len(dev), "questions_test": len(test), "unanswerable_dev": len(no_dev), "unanswerable_test": len(no_test), "note": q["note"]},
         "methods": methods, "chunking": chunking, "lsa_dimensions_dev": dims,
         "refusal": {"best_on_dev": chosen, "served": MIN_COVERAGE, "answered_when_it_should": r((ty >= MIN_COVERAGE).mean(), 3), "refused_when_it_should": r((tn < MIN_COVERAGE).mean(), 3)},
+        "hindi": hindi(ix, q),
         "latency": {"p50_ms": r(np.percentile(lat, 50), 3), "p95_ms": r(np.percentile(lat, 95), 3)},
         "backend": ix.backend,
         "misses": [{"question": t, "wanted": g, "got": [h.chunk.id for h in ix.search(t, 3)]} for (t, g), row in zip(test, per["Hybrid (served)"]) if not row[1]],

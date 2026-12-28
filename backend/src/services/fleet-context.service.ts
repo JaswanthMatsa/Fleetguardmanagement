@@ -28,11 +28,11 @@ export const fleetContext = async (vehicleId?: string): Promise<ContextDoc[]> =>
       const h = driving ? a?.cognitiveHeadroom.cognitiveHeadroomIndex : undefined;
       // Tired drivers first, then critical incidents nobody has taken, then other open ones.
       const urgency = (h !== undefined && h < 0.45 ? 100 : 0) + open.filter((e) => e.severity === 'CRITICAL').length * 10 + open.length + (h === undefined ? 0 : 1 - h);
-      return { urgency, text: `${v.plateNumber} is ${driving ? 'driving' : 'not driving'}${h !== undefined ? ` with driver headroom ${h.toFixed(2)}` : ''} and has ${open.length} open incident${open.length === 1 ? '' : 's'}` };
+      return { urgency, text: `${v.plateNumber} is ${driving ? 'driving' : 'not driving'}${h !== undefined ? ` with driver alertness at ${Math.round(h * 100)} percent` : ''} and has ${open.length} open incident${open.length === 1 ? '' : 's'}` };
     }).sort((a, b) => b.urgency - a.urgency);
     docs.push({
       title: 'Fleet right now', section: 'Which vehicle needs attention first', type: 'prediction', provenance: 'Ranked by FleetGuard from live readings and open incidents.',
-      text: `${rows[0].text}, so it needs attention first. ${rows.slice(1).map((x) => `${x.text}.`).join(' ')} Vehicles are ranked by driver headroom under 0.45, then critical incidents, then other open incidents.`
+      text: `${rows[0].text}, so it needs attention first. ${rows.slice(1).map((x) => `${x.text}.`).join(' ')} Vehicles are ranked by driver alertness under 45 percent, then critical incidents, then other open incidents.`
     });
   }
   for (const v of vehicles) {
@@ -47,7 +47,7 @@ export const fleetContext = async (vehicleId?: string): Promise<ContextDoc[]> =>
       const h = a.cognitiveHeadroom, r = a.mlRisk;
       docs.push({
         title: `${v.plateNumber} driver state and risk`, section: 'Live assessment', type: 'prediction', provenance: `${provenance} Risk model trained on simulated labels.`,
-        text: `Driver headroom for ${v.plateNumber} is ${h.cognitiveHeadroomIndex.toFixed(2)} (${words(h.headroomLevel)}); current alert ${words(h.recommendedIntervention)}. Risk score ${Math.round(r.riskScorePct / 5) * 5} of 100, level ${words(r.riskLevel)}. Strongest factors: ${r.featureContributions.slice(0, 3).map((c) => `${c.factor.toLowerCase()} ${c.impact >= 0 ? 'raises' : 'lowers'} it`).join(', ')}.`
+        text: `Driver alertness for ${v.plateNumber} is ${Math.round(h.cognitiveHeadroomIndex * 100)} percent (${words(h.headroomLevel)});${a.blinks && a.blinks.state !== 'learning' ? ` Blinks are ${a.blinks.state === 'slow' ? 'slower than this driver’s usual' : 'as usual'}.` : ''} current alert ${words(h.recommendedIntervention)}. Risk score ${Math.round(r.riskScorePct / 5) * 5} of 100, level ${words(r.riskLevel)}. Strongest factors: ${r.featureContributions.slice(0, 3).map((c) => `${c.factor.toLowerCase()} ${c.impact >= 0 ? 'raises' : 'lowers'} it`).join(', ')}.`
       });
     }
     if (v.telemetry.length >= 5) {

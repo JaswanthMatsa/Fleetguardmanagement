@@ -1,0 +1,24 @@
+{
+ "signal": "mean of the last 30 blink lengths, in standard deviations above the driver's own usual",
+ "window": 30,
+ "step": 2,
+ "block": 10,
+ "calibration_drivers": 58,
+ "levels": {
+  "quiet": {
+   "budget": 0.03,
+   "alerts_per_hour_at_most": 1.3,
+   "threshold": 1.1361
+  },
+  "balanced": {
+   "budget": 0.05,
+   "alerts_per_hour_at_most": 2.2,
+   "threshold": 0.8036
+  },
+  "early": {
+   "budget": 0.1,
+   "alerts_per_hour_at_most": 4.5,
+   "threshold": 0.5304
+  }
+ }
+}
