@@ -28,7 +28,7 @@ export const DemoStory = ({ data, onClose }: { data?: Headroom; onClose: () => v
   }, [data, step, began]);
 
   return (
-    <section aria-label="Demo" className="dusk flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-surface px-5 py-4 shadow-card">
+    <section aria-label="Demo" className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-surface px-5 py-4 shadow-card">
       <ol className="flex flex-1 flex-wrap gap-x-6 gap-y-2" aria-live="polite">
         {STEPS.map((name, i) => {
           const done = i < step;

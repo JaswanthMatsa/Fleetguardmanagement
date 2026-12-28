@@ -21,6 +21,20 @@ export const fleetContext = async (vehicleId?: string): Promise<ContextDoc[]> =>
     where: vehicleId ? { vehicleId } : {}, orderBy: { createdAt: 'desc' }, take: 20, include: { vehicle: { select: { plateNumber: true } }, driver: { select: { user: { select: { name: true } } } } }
   });
   const docs: ContextDoc[] = [];
+  if (!vehicleId && vehicles.length) {
+    const rows = vehicles.map((v) => {
+      const a = InterventionEngine.latest(v.id), driving = TelemetrySimulator.getVehicleState(v.id)?.status === 'RUNNING';
+      const open = events.filter((e) => e.vehicleId === v.id && e.status === 'OPEN');
+      const h = driving ? a?.cognitiveHeadroom.cognitiveHeadroomIndex : undefined;
+      // Tired drivers first, then critical incidents nobody has taken, then other open ones.
+      const urgency = (h !== undefined && h < 0.45 ? 100 : 0) + open.filter((e) => e.severity === 'CRITICAL').length * 10 + open.length + (h === undefined ? 0 : 1 - h);
+      return { urgency, text: `${v.plateNumber} is ${driving ? 'driving' : 'not driving'}${h !== undefined ? ` with driver headroom ${h.toFixed(2)}` : ''} and has ${open.length} open incident${open.length === 1 ? '' : 's'}` };
+    }).sort((a, b) => b.urgency - a.urgency);
+    docs.push({
+      title: 'Fleet right now', section: 'Which vehicle needs attention first', type: 'prediction', provenance: 'Ranked by FleetGuard from live readings and open incidents.',
+      text: `${rows[0].text}, so it needs attention first. ${rows.slice(1).map((x) => `${x.text}.`).join(' ')} Vehicles are ranked by driver headroom under 0.45, then critical incidents, then other open incidents.`
+    });
+  }
   for (const v of vehicles) {
     const s = TelemetrySimulator.getVehicleState(v.id), a = InterventionEngine.latest(v.id);
     const real = !!s?.liveUntilMs && s.liveUntilMs > Date.now();

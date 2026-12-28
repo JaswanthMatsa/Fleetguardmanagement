@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import api, { errorText } from '../services/api';
 import { homeFor } from '../lib/roles';
-import { Scene } from '../components/Scene';
+import { FleetDiorama } from '../components/FleetDiorama';
+import { REMOTE } from '../lib/backend';
 import { Button, Field } from '../components/ui';
 
 /** Shown while developing, or when built with VITE_DEMO=true. A normal production build has none. */
@@ -22,6 +23,16 @@ export const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
 
+  // A free server sleeps when nobody visits. Wake it as soon as this page opens, and say so if it takes a while.
+  const [waking, setWaking] = useState(false);
+  useEffect(() => {
+    if (!REMOTE) return;
+    const slow = window.setTimeout(() => setWaking(true), 2500);
+    const done = () => { clearTimeout(slow); setWaking(false); };
+    api.get('/health', { timeout: 120_000 }).then(done, done);
+    return () => clearTimeout(slow);
+  }, []);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
@@ -37,20 +48,22 @@ export const Login = () => {
   };
 
   return (
-    <main className="dusk relative isolate grid min-h-dvh items-center gap-10 bg-base p-5 sm:p-10 lg:grid-cols-[1fr_25rem] lg:p-16">
-      <Scene className="absolute inset-0 -z-10 size-full" />
-      <div className="flex flex-col gap-10 self-start lg:h-full lg:justify-between lg:self-stretch">
-        <h1 className="flex items-center gap-2.5 text-3xl font-semibold leading-none"><ShieldCheck className="size-8 text-accent" /> FleetGuard</h1>
-        <p className="display hidden max-w-xl text-8xl font-semibold leading-[0.9] [text-shadow:0_2px_30px_rgb(11_31_46/0.6)] lg:block">Everyone gets home.</p>
+    <main className="grid min-h-dvh items-center gap-6 p-5 sm:p-10 lg:grid-cols-[1fr_26rem] lg:p-14">
+      <div className="flex min-w-0 flex-col self-stretch">
+        <h1 className="flex items-center gap-2.5 text-3xl font-semibold leading-none"><ShieldCheck className="size-8 text-c1" /> FleetGuard</h1>
+        <p className="display mt-8 hidden text-7xl font-semibold leading-[0.95] lg:block xl:text-8xl">Everyone gets home.</p>
+        <FleetDiorama className="mt-2 h-56 flex-1 sm:h-72 lg:h-auto lg:min-h-80" />
       </div>
-      <div className="w-full max-w-md justify-self-center rounded-3xl bg-base/85 p-7 shadow-2xl backdrop-blur-md">
+      <div className="w-full max-w-md justify-self-center rounded-[2rem] bg-surface p-8 shadow-lift">
+        <h2 className="mb-5 text-2xl font-semibold">Sign in</h2>
         <form onSubmit={submit} className="space-y-4">
           <Field label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
-          <Button type="submit" kind="primary" busy={busy} className="w-full">Sign in</Button>
+          <Button type="submit" kind="primary" busy={busy} className="!h-11 w-full">Sign in</Button>
         </form>
-        {DEMO.length > 0 && (<div className="flex items-center gap-2 mt-6 border-t border-line pt-5 text-sm text-muted">
+        {waking && <p role="status" className="mt-4 rounded-2xl bg-sand/70 p-3 text-sm text-ink-2">The server was asleep and is starting. This takes about a minute.</p>}
+        {DEMO.length > 0 && (<div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-5 text-sm text-muted">
           Demo
           {DEMO.map(([name, mail, pass]) => (
             <Button key={name} onClick={() => { setEmail(mail); setPassword(pass); }}>{name}</Button>

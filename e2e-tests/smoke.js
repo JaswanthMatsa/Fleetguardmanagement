@@ -24,11 +24,39 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 
   const visit = async (page, path) => { await page.goto(URL + path); await page.waitForTimeout(1500); };
 
   const admin = await open('admin@fleetguard.ai', 'admin123');
-  for (const [path, title] of [['/', 'Overview'], ['/tracking', 'Live'], ['/risk', 'Risk'], ['/simulator', 'Simulator'], ['/vehicles', 'Vehicles'], ['/trips', 'Trips'], ['/drivers', 'Drivers'], ['/incidents', 'Incidents'], ['/settings', 'Settings']]) {
+  for (const [path, title] of [['/tracking', 'Live'], ['/diagnostics', 'Diagnostics'], ['/copilot', 'Copilot'], ['/simulator', 'Simulator'], ['/vehicles', 'Vehicles'], ['/trips', 'Trips'], ['/drivers', 'Drivers'], ['/incidents', 'Incidents'], ['/settings', 'Settings']]) {
     await visit(admin, path);
     check(`${title} opens`, (await admin.textContent('h1')) === title);
     await shot(admin, title.toLowerCase());
   }
+
+  await visit(admin, '/');
+  check('home shows the state of the fleet in words', /steady|watching|need|driving/i.test(await admin.textContent('h1')));
+  await shot(admin, 'home');
+  await visit(admin, '/risk');
+  check('old risk address still works', admin.url().includes('/diagnostics'));
+  for (const [tab, sign] of [['Model evidence', 'Against the baselines'], ['Search quality', 'Search methods']]) {
+    await admin.click(`button:text-is("${tab}")`);
+    await admin.waitForSelector(`text=${sign}`);
+    check(`${tab} shows results`, true);
+  }
+  await visit(admin, '/copilot');
+  await admin.fill('#ask', 'How do I find an air leak in the brakes?');
+  await admin.keyboard.press('Enter');
+  await admin.waitForSelector('[aria-label=Sources] article');
+  check('copilot answers with a cited source', (await admin.locator('main [aria-label^="Source "]').count()) > 0 && /MAN-01/.test(await admin.textContent('[aria-label=Sources]')));
+  await admin.fill('#ask', 'Who won the cricket world cup in 2011?');
+  await admin.keyboard.press('Enter');
+  await admin.waitForSelector('text=I could not find this');
+  check('copilot refuses what it cannot know', true);
+  await visit(admin, '/vehicles');
+  await admin.click('[aria-label^="Guard Buddy."]');
+  await admin.click('nav[aria-label="Go to"] button:has-text("Diagnostics")');
+  await admin.waitForURL('**/diagnostics');
+  check('Guard Buddy guides to a page', true);
+  await admin.keyboard.press('Escape');
+  const [report] = await Promise.all([admin.waitForEvent('download'), admin.click('button:has-text("PDF report")')]);
+  check('diagnostic report downloads', require('fs').readFileSync(await report.path()).subarray(0, 5).toString() === '%PDF-');
 
   await visit(admin, '/tracking?v=KA-01-EQ-9821');
   await admin.click('button:has-text("New trip")');
@@ -116,11 +144,11 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 
   check('driver is kept out of settings', driver.url().endsWith('/cab'));
 
   const mobile = await open('admin@fleetguard.ai', 'admin123', phone);
-  for (const path of ['/', '/tracking', '/incidents', '/vehicles', '/trips', '/simulator', '/settings']) {
+  for (const path of ['/', '/diagnostics', '/diagnostics?tab=evidence', '/copilot', '/tracking', '/incidents', '/vehicles', '/trips', '/simulator', '/settings']) {
     await visit(mobile, path);
     const over = await mobile.evaluate(() => { const m = document.querySelector('main'); return m.scrollWidth - m.clientWidth; });
     check(`${path} fits a phone`, over <= 0, `overflows ${over}px`);
-    await shot(mobile, `m-${path.slice(1) || 'overview'}`);
+    await shot(mobile, `m-${path.slice(1).replace(/\W+/g, '-') || 'home'}`);
   }
   await mobile.click('[aria-label=Menu]');
   await mobile.click('nav >> text=Drivers');

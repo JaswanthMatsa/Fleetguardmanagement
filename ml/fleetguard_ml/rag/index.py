@@ -22,6 +22,7 @@ class Hit:
     bm25: float
     score: float  # reciprocal rank fusion
     coverage: float  # share of the question's words, weighted by rarity, that this chunk contains
+    pinned: bool = False  # added because it is about the chosen vehicle, not because it matched
 
 
 class HybridIndex:

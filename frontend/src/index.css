@@ -65,6 +65,9 @@
 .lift:hover, .lift:focus-visible { transform: translateY(-4px); box-shadow: var(--shadow-lift); }
 
 .skeleton { border-radius: 0.75rem; background: linear-gradient(100deg, var(--color-sand) 40%, #faf5ec 50%, var(--color-sand) 60%) 0 0 / 200% 100%; animation: sheen 1.6s linear infinite; }
+/* A lone stat is a card; inside a strip the strip draws the frame. */
+:not(.stats) > .stat { border-radius: 1.5rem; box-shadow: var(--shadow-card); }
+
 @keyframes sheen { to { background-position: -200% 0; } }
 
 /* Leaflet, calmed so the route carries the colour */

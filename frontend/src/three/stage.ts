@@ -30,8 +30,8 @@ export const createStage = (box: HTMLElement, opts: { fov: number; fps: number; 
   const camera = new THREE.PerspectiveCamera(opts.fov, 1, 0.1, 100);
 
   // Soft clay lighting: warm sky, sandy bounce, one low sun.
-  scene.add(new THREE.HemisphereLight('#fff6e6', '#d9c3a4', 2.1));
-  const sun = new THREE.DirectionalLight('#ffe9cc', 2.4);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#efe4d3', 2.7));
+  const sun = new THREE.DirectionalLight('#fff1de', 1.7);
   sun.position.set(-5, 9, 6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);

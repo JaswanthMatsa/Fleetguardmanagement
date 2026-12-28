@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { Loader2, Search, X } from 'lucide-react';
 import type { Tone } from '../lib/format';
+import { useCount } from '../lib/motion';
 
 const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ');
 export const FILL: Record<Tone, string> = { good: 'bg-good', warn: 'bg-warn', bad: 'bg-bad', info: 'bg-ink-2', mute: 'bg-muted' };
 
 export const Page = ({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) => (
-  <div className="mx-auto w-full max-w-[1480px] space-y-4 p-4 md:p-6">
-    <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-semibold leading-none">{title}</h1>
+  <div className="mx-auto w-full max-w-[1480px] space-y-5 p-4 pb-32 md:p-8 lg:pb-12">
+    <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
+      <h1 className="text-4xl font-semibold leading-none">{title}</h1>
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
     </div>
     {children}
@@ -16,7 +17,7 @@ export const Page = ({ title, actions, children }: { title: string; actions?: Re
 );
 
 export const Card = ({ title, aside, className, children }: { title?: string; aside?: ReactNode; className?: string; children: ReactNode }) => (
-  <section className={cx('min-w-0 rounded-2xl bg-surface p-5 shadow-card', className)}>
+  <section className={cx('min-w-0 rounded-3xl bg-surface p-5 shadow-card md:p-6', className)}>
     {(title || aside) && (
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-xl font-semibold leading-none">{title}</h2>
@@ -34,7 +35,7 @@ export const Button = ({ kind = 'ghost', busy, icon, children, className, disabl
     {...rest}
     disabled={disabled || busy}
     className={cx(
-      'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4',
+      'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4',
       children ? 'px-3.5' : 'w-9',
       kind === 'primary' && 'bg-accent font-semibold text-on-accent hover:bg-accent/85',
       kind === 'ghost' && 'border border-line bg-surface text-ink hover:bg-ink/[0.06]',
@@ -137,7 +138,7 @@ export const Modal = ({ title, onClose, children }: { title: string; onClose: ()
       aria-label={title}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onMouseDown={(e) => e.target === ref.current && onClose()}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl bg-surface text-ink backdrop:bg-black/70"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl bg-surface text-ink backdrop:bg-ink/40 backdrop:backdrop-blur-sm"
     >
       <div className="p-5">
         <div className="mb-4 flex items-center justify-between">
@@ -186,3 +187,9 @@ export const useToast = (): [ReactNode, (text: string, tone?: Tone) => void] => 
     notify
   ];
 };
+
+/** Holds the space of something that is still loading. */
+export const Skeleton = ({ className = 'h-4' }: { className?: string }) => <div aria-hidden="true" className={cx('skeleton', className)} />;
+
+/** A number that counts to each new value. */
+export const Count = ({ value, digits }: { value?: number | null; digits?: number }) => <span ref={useCount(value, digits)} />;

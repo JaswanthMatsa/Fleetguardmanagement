@@ -3,9 +3,11 @@ import { Vibrate, Watch } from 'lucide-react';
 import { duration, label, riskLabel, riskTone, TONES, type Tone } from '../lib/format';
 import type { Band, Headroom, Factor, Safety } from '../lib/live';
 import { INK, Trace } from './Trace';
+import { Contributions } from './Charts';
 import { Badge, Bar, Button, Card, Empty } from './ui';
 
 const FACTORS: [RegExp, string][] = [
+  [/earlier/i, 'Past alerts'], [/corner/i, 'Cornering'], [/engine/i, 'Engine heat'], [/steer/i, 'Steering'],
   [/yawn/i, 'Yawning'], [/fatigue|ear/i, 'Fatigue'], [/speed/i, 'Speed'], [/maneuver|steer|kinematic/i, 'Handling'], [/shift|session|duration/i, 'Shift length'], [/hour|night|circadian/i, 'Time of day']
 ];
 const factorName = (f: string) => FACTORS.find(([re]) => re.test(f))?.[1] ?? f;
@@ -53,25 +55,17 @@ export const HeadroomCard = ({ data }: { data?: Headroom }) => {
   );
 };
 
-export const RiskCard = ({ score, level, factors }: { score?: number; level?: string; factors?: Factor[] }) => {
+export const RiskCard = ({ score, level, factors, source }: { score?: number; level?: string; factors?: Factor[]; source?: string }) => {
   if (score === undefined) return <Card title="Risk"><Empty>No live data</Empty></Card>;
   const tone = riskTone(level);
-  const rows = [...(factors ?? [])].sort((a, b) => b.impact - a.impact).slice(0, 5);
+  const model = source === 'model' || source === 'fastapi_ml';
   return (
     <Card title="Risk" aside={<Badge tone={tone}>{riskLabel(level)}</Badge>}>
       <div className="space-y-4">
         <Reading value={score} tone={tone} />
         <Bar label="Risk" value={score} tone={tone} />
-        <div className="space-y-3 border-t border-line pt-3">
-          {rows.map((f) => (
-            <div key={f.factor} className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <span className="text-muted">{factorName(f.factor)}</span>
-                <span className="tabular-nums">{f.impact >= 0 ? '+' : '−'}{Math.abs(Math.round(f.impact * 100))}</span>
-              </div>
-              <Bar label={factorName(f.factor)} value={Math.abs(f.impact) * 100} />
-            </div>
-          ))}
+        <div className="border-t border-line pt-3">
+          <Contributions compact items={(factors ?? []).slice(0, 6).map((f) => ({ label: factorName(f.factor), impact: f.impact }))} unit={model ? 'SHAP, log-odds' : 'Share of score'} />
         </div>
       </div>
     </Card>

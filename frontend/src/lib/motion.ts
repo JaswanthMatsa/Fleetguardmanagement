@@ -21,7 +21,10 @@ export const useEntrance = (scope: RefObject<HTMLElement | null>, ready: unknown
     if (!later.length) return;
     gsap.set(later, { y: 30, autoAlpha: 0 });
     ScrollTrigger.batch(later, { scroller: scroller(), start: 'top 94%', once: true, onEnter: (els) => gsap.to(els, { y: 0, autoAlpha: 1, stagger: 0.09, clearProps: 'all' }) });
-    ScrollTrigger.refresh();
+    // Data arrives after the first paint and moves things, so measure again whenever the page changes height.
+    const grow = new ResizeObserver(() => ScrollTrigger.refresh());
+    grow.observe(scope.current);
+    return () => grow.disconnect();
   }, { scope, dependencies: [Boolean(ready)] });
 
 /** Counts to each new value. The final number is always the real one. */

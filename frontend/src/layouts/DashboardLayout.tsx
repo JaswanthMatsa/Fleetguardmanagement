@@ -1,87 +1,80 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Activity, AlertTriangle, BrainCircuit, Gauge, LayoutDashboard, LogOut, Map, Menu, Route, Settings, ShieldCheck, Sliders, Truck, Users } from 'lucide-react';
-import { Horizon, Scene } from '../components/Scene';
+import { AlertTriangle, Gauge, House, LogOut, Map, Menu, MessageCircleQuestion, Route, Settings, ShieldCheck, Sliders, Stethoscope, Truck, Users } from 'lucide-react';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { GuardBuddy } from '../components/GuardBuddy';
+import { Skeleton } from '../components/ui';
 import { keepSignedIn } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useLive, useLiveConnection } from '../lib/live';
 import { label, short } from '../lib/format';
+import { calm, gsap, useGSAP } from '../lib/motion';
 import { FLEET, STAFF } from '../lib/roles';
 
 const NAV = [
-  { to: '/', icon: LayoutDashboard, text: 'Overview', roles: STAFF },
-  { to: '/cab', icon: Gauge, text: 'Drive', roles: ['DRIVER'] },
-  { to: '/tracking', icon: Map, text: 'Live', roles: STAFF },
-  { to: '/incidents', icon: AlertTriangle, text: 'Incidents', roles: STAFF },
-  { to: '/trips', icon: Route, text: 'Trips', roles: [...STAFF, 'DRIVER'] },
-  { to: '/vehicles', icon: Truck, text: 'Vehicles', roles: FLEET },
-  { to: '/drivers', icon: Users, text: 'Drivers', roles: FLEET },
-  { to: '/risk', icon: BrainCircuit, text: 'Risk', roles: STAFF },
-  { to: '/simulator', icon: Sliders, text: 'Simulator', roles: STAFF },
-  { to: '/settings', icon: Settings, text: 'Settings', roles: STAFF }
+  { group: '', items: [{ to: '/', icon: House, text: 'Home', roles: STAFF }, { to: '/cab', icon: Gauge, text: 'Drive', roles: ['DRIVER'] }] },
+  { group: 'On the road', items: [{ to: '/tracking', icon: Map, text: 'Live', roles: STAFF }, { to: '/incidents', icon: AlertTriangle, text: 'Incidents', roles: STAFF }, { to: '/trips', icon: Route, text: 'Trips', roles: [...STAFF, 'DRIVER'] }] },
+  { group: 'Understand', items: [{ to: '/diagnostics', icon: Stethoscope, text: 'Diagnostics', roles: FLEET }, { to: '/copilot', icon: MessageCircleQuestion, text: 'Copilot', roles: FLEET }, { to: '/simulator', icon: Sliders, text: 'Simulator', roles: STAFF }] },
+  { group: 'Fleet', items: [{ to: '/vehicles', icon: Truck, text: 'Vehicles', roles: FLEET }, { to: '/drivers', icon: Users, text: 'Drivers', roles: FLEET }, { to: '/settings', icon: Settings, text: 'Settings', roles: STAFF }] }
 ];
+
+const Loading = () => <div className="mx-auto w-full max-w-[1480px] space-y-5 p-4 md:p-8" role="status" aria-label="Loading"><Skeleton className="h-10 w-56" /><Skeleton className="h-64" /><div className="grid gap-5 md:grid-cols-3"><Skeleton className="h-40" /><Skeleton className="h-40" /><Skeleton className="h-40" /></div></div>;
 
 export const DashboardLayout = () => {
   useLiveConnection();
   const { user, logout } = useAuth();
   const { connected } = useLive();
   const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname]);
+  // Remember where the menu was opened, so that it closes by itself on every page change.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === pathname;
+  const view = useRef<HTMLDivElement>(null), main = useRef<HTMLElement>(null);
   useEffect(() => { void keepSignedIn(); const t = setInterval(keepSignedIn, 15 * 60_000); return () => clearInterval(t); }, []);
+  useEffect(() => { main.current?.scrollTo({ top: 0 }); }, [pathname]);
+  useGSAP(() => { if (!calm() && pathname !== '/cab') gsap.fromTo(view.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, clearProps: 'all' }); }, [pathname]);
+  const role = user?.role ?? '';
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      {open && <div className="fixed inset-0 z-[600] bg-black/60 lg:hidden" onClick={() => setOpen(false)} />}
-      <aside className={`dusk fixed inset-y-0 left-0 z-[700] flex w-56 flex-col overflow-hidden bg-surface transition-[translate,visibility] lg:visible lg:static lg:translate-x-0 ${open ? '' : 'invisible -translate-x-full'}`}>
-        <Scene className="pointer-events-none absolute inset-x-0 bottom-0 h-72 w-full [mask-image:linear-gradient(transparent,#000_75%)]" />
-        <div className="display relative flex h-18 items-center gap-2.5 px-5 text-2xl font-semibold">
-          <ShieldCheck className="size-5 text-accent" /> FleetGuard
-        </div>
-        <nav aria-label="Main" className="relative flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
-          {NAV.filter((n) => n.roles.includes(user?.role ?? '')).map(({ to, icon: Icon, text }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                `flex h-10 items-center gap-3 rounded-lg px-3 transition-colors ${isActive ? 'bg-accent font-semibold text-on-accent' : 'text-ink-2 hover:bg-ink/5 hover:text-ink'}`
-              }
-            >
-              <Icon className="size-[18px]" /> {text}
-            </NavLink>
-          ))}
+      {open && <div className="fixed inset-0 z-[600] bg-ink/40 lg:hidden" onClick={() => setOpenAt(null)} />}
+      <aside className={`fixed inset-y-0 left-0 z-[700] flex w-60 flex-col bg-base transition-[translate,visibility] lg:visible lg:static lg:z-auto lg:translate-x-0 lg:border-r lg:border-line ${open ? 'shadow-lift' : 'invisible -translate-x-full'}`}>
+        <div className="display flex h-20 shrink-0 items-center gap-2.5 px-6 text-2xl font-semibold"><ShieldCheck className="size-6 text-c1" /> FleetGuard</div>
+        <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 lg:mb-40 [@media(max-height:820px)]:lg:mb-28">
+          {NAV.map(({ group, items }) => {
+            const mine = items.filter((n) => n.roles.includes(role));
+            return mine.length > 0 && (
+              <div key={group}>
+                {group && <p className="px-3 pb-1.5 text-xs font-medium text-muted">{group}</p>}
+                {mine.map(({ to, icon: Icon, text }) => (
+                  <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpenAt(null)} className={({ isActive }) => `flex h-10 items-center gap-3 rounded-xl px-3 transition-colors ${isActive ? 'bg-sand font-semibold text-ink' : 'text-ink-2 hover:bg-sand/60 hover:text-ink'}`}>
+                    <Icon className="size-[18px]" /> {text}
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
         </nav>
-        <div className="relative flex items-center gap-2 bg-base/75 p-4 backdrop-blur-sm">
+        <div className="flex items-center gap-2 border-t border-line p-4">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{short(user?.name)}</p>
-            <p className="flex items-center gap-1.5 text-xs text-muted">
-              <span className={`size-1.5 rounded-full ${connected ? 'bg-good' : 'bg-bad'}`} />
-              {connected ? label(user?.role) : 'Reconnecting'}
-            </p>
+            <p className="flex items-center gap-1.5 text-xs text-muted"><span className={`size-1.5 rounded-full ${connected ? 'bg-good' : 'bg-bad'}`} />{connected ? label(role) : 'Reconnecting'}</p>
           </div>
-          <button type="button" onClick={logout} aria-label="Sign out" title="Sign out" className="rounded-lg p-2 text-muted hover:bg-ink/5 hover:text-ink">
-            <LogOut className="size-4" />
-          </button>
+          <button type="button" onClick={logout} aria-label="Sign out" title="Sign out" className="rounded-lg p-2 text-muted hover:bg-sand hover:text-ink"><LogOut className="size-4" /></button>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 bg-surface px-4 shadow-card lg:hidden">
-          <button type="button" onClick={() => setOpen(true)} aria-label="Menu" className="rounded-lg p-2 hover:bg-ink/5"><Menu className="size-5" /></button>
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-base px-4 lg:hidden">
+          <button type="button" onClick={() => setOpenAt(pathname)} aria-label="Menu" className="rounded-lg p-2 hover:bg-sand"><Menu className="size-5" /></button>
           <span className="display text-2xl font-semibold">FleetGuard</span>
         </header>
-        <main className="flex-1 overflow-y-auto">
-          <div className="relative flex min-h-full flex-col">
-          {pathname !== '/cab' && <Horizon />}
-          <div className="relative flex flex-1 flex-col">
-          <Suspense fallback={<Activity className="m-8 size-5 animate-pulse text-muted" />}>
-            <Outlet />
-          </Suspense>
-          </div>
+        <main id="main" ref={main} className="flex-1 overflow-y-auto overflow-x-hidden">
+          <div ref={view} className="flex min-h-full flex-col">
+            <ErrorBoundary key={pathname}><Suspense fallback={<Loading />}><Outlet /></Suspense></ErrorBoundary>
           </div>
         </main>
       </div>
+      {FLEET.includes(role) && <ErrorBoundary quiet><GuardBuddy /></ErrorBoundary>}
     </div>
   );
 };

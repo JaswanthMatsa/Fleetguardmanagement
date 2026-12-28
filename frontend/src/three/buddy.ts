@@ -9,7 +9,7 @@ const GLOW: Record<Mood, string> = { calm: STATE_COLOR.good, watch: STATE_COLOR.
 export const createBuddy = (box: HTMLElement, still: boolean, lost: () => void) => {
   let mood: Mood = 'calm', hop = 0;
   const look = { x: 0, y: 0 };
-  const sage = clay('#9db58d'), sageDark = clay('#7f9a70'), cream = clay('#fbefdb'), terracotta = clay('#cf7550'), ink = clay('#39434a', { roughness: 0.35 }), white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const sage = clay('#aec29f'), sageDark = clay('#94ab85'), cream = clay('#fff8ec'), terracotta = clay('#d8835f'), ink = clay('#39434a', { roughness: 0.35 }), white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   const glow = clay(GLOW.calm, { emissive: GLOW.calm, emissiveIntensity: 0.35 });
   const ball = (r: number, m: THREE.Material, at: [number, number, number], scale: [number, number, number] = [1, 1, 1], detail = 28) => { const o = mesh(new THREE.SphereGeometry(r, detail, detail), m, at); o.scale.set(...scale); return o; };
 
@@ -34,25 +34,25 @@ export const createBuddy = (box: HTMLElement, still: boolean, lost: () => void) 
 
   head.position.y = 1.86;
   head.add(ball(0.86, sage, [0, 0, 0], [1.08, 0.94, 0.94]));
-  const face = mesh(new RoundedBoxGeometry(1.32, 0.86, 0.5, 8, 0.25), cream, [0, -0.06, 0.52]);
+  const face = mesh(new RoundedBoxGeometry(1.32, 0.86, 0.5, 8, 0.25), cream, [0, -0.06, 0.61]);
   head.add(face);
   const eyes = [-0.3, 0.3].map((x) => {
     const eye = new THREE.Group();
-    eye.position.set(x, 0.02, 0.77);
+    eye.position.set(x, 0.02, 0.86);
     const pupil = ball(0.12, ink, [0, 0, 0], [0.86, 1.15, 0.5]);
     const glint = ball(0.036, white, [0.035, 0.055, 0.06], [1, 1, 0.5], 10);
     eye.add(pupil, glint);
     head.add(eye);
     return eye;
   });
-  for (const x of [-0.48, 0.48]) head.add(ball(0.09, clay('#eaa78c'), [x, -0.2, 0.745], [1.2, 0.75, 0.3], 14));
-  const mouth = mesh(new THREE.TorusGeometry(0.1, 0.026, 8, 20, Math.PI), ink, [0, -0.17, 0.775], false);
+  for (const x of [-0.48, 0.48]) head.add(ball(0.09, clay('#eaa78c'), [x, -0.2, 0.835], [1.2, 0.75, 0.3], 14));
+  const mouth = mesh(new THREE.TorusGeometry(0.1, 0.026, 8, 20, Math.PI), ink, [0, -0.17, 0.865], false);
   mouth.rotation.z = Math.PI;
   head.add(mouth);
   // Hard hat with a ridge, and a lamp that carries the state
   const hat = new THREE.Group();
   hat.position.set(0, 0.36, 0);
-  hat.add(mesh(new THREE.SphereGeometry(0.8, 32, 18, 0, Math.PI * 2, 0, Math.PI / 2), terracotta), mesh(new THREE.CylinderGeometry(0.98, 1.0, 0.09, 36), terracotta, [0, 0, 0.1]), mesh(new RoundedBoxGeometry(0.2, 0.16, 1.2, 4, 0.07), clay('#bb6341'), [0, 0.74, 0]));
+  hat.add(mesh(new THREE.SphereGeometry(0.8, 32, 18, 0, Math.PI * 2, 0, Math.PI / 2), terracotta), mesh(new THREE.CylinderGeometry(0.98, 1.0, 0.09, 36), terracotta, [0, 0, 0.1]), mesh(new RoundedBoxGeometry(0.2, 0.16, 1.2, 4, 0.07), clay('#c86f4c'), [0, 0.74, 0]));
   hat.children[0].scale.set(1.04, 0.92, 1);
   const lamp = ball(0.13, glow, [0, 0.42, 0.78], [1, 1, 0.6], 18);
   hat.add(lamp);
@@ -111,8 +111,8 @@ export const createBuddy = (box: HTMLElement, still: boolean, lost: () => void) 
   });
   const target = new THREE.Color(GLOW.calm);
   stage.scene.add(root, ring, dots);
-  stage.camera.position.set(0, 2.05, 9.1);
-  stage.camera.lookAt(0, 1.52, 0);
+  stage.camera.position.set(0, 2.05, 8.4);
+  stage.camera.lookAt(0, 1.62, 0);
   if (still) glow.color.copy(target);
 
   const point = (e: PointerEvent) => {

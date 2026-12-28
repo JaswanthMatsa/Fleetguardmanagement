@@ -35,16 +35,19 @@ def template_answer(question: str, hits: list[Hit]) -> dict:
     """No LLM needed: picks the retrieved sentences that best match the question. Every sentence is a quotation."""
     terms = set(words(question))
     picked = []
+    # Quote only sources that match nearly as well as the best one. The rest stay visible as retrieved, but unquoted.
+    enough = 0.6 * max((h.coverage for h in hits), default=0)
     for n, h in enumerate(hits, 1):
+        if h.coverage < enough and not h.pinned:
+            continue
         for i, s in enumerate(sentences(h.chunk.text)):
             overlap = len(terms & set(words(s))) / (len(terms) or 1)
-            picked.append((overlap + 0.35 / n - 0.01 * i, n, i, s))
+            picked.append((overlap + 0.5 * h.coverage - 0.01 * i, n, i, s))
     facts = [p for p in picked if not ACTION.match(p[3])]
     steps = [p for p in picked if ACTION.match(p[3])]
     lead = sorted(sorted(facts, reverse=True)[:3], key=lambda p: (p[1], p[2]))
-    # Prefer steps from the best source, then fill from the others.
-    steps = sorted(steps, key=lambda p: (p[1] > 2, -p[0]))[:4]
-    warn = next((p for p in sorted(picked, reverse=True) if re.search(r"\b(never|at once|immobilise|severe|danger|do not drive|should stop)\b", p[3], re.I) and p[1] <= 2), None)
+    steps = sorted(steps, reverse=True)[:4]
+    warn = next((p for p in sorted(picked, reverse=True) if re.search(r"\b(never|at once|immobilise|severe|danger|do not drive|should stop)\b", p[3], re.I)), None)
     cite = lambda p: f"{p[3]} [{p[1]}]"  # noqa: E731
     return {"summary": " ".join(map(cite, lead)), "root_cause": "", "actions": [cite(p) for p in sorted(steps, key=lambda p: (p[1], p[2]))], "risk_alert": cite(warn) if warn and warn not in steps else ""}
 
@@ -92,7 +95,7 @@ class Copilot:
         # Records about the vehicle being discussed always belong in the evidence, however the question is worded.
         if focus:
             have = {h.chunk.id for h in hits}
-            pinned = [Hit(c, 0.0, 0.0, 0.0, 0.0) for c in extra if focus in c.title and c.id not in have][:2]
+            pinned = [Hit(c, 0.0, 0.0, 0.0, 0.0, True) for c in extra if focus in c.title and c.id not in have][:2]
             if pinned:
                 hits = hits[: k - len(pinned)] + pinned
                 best = max(best, MIN_COVERAGE)

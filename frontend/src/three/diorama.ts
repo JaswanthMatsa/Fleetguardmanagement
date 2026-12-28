@@ -28,17 +28,17 @@ export const createDiorama = (box: HTMLElement, still: boolean, on: { hover: (r:
   const depot = new THREE.Vector3(0, 1.25, -0.1);
 
   // Island
-  const top = mesh(new THREE.CylinderGeometry(4.75, 4.6, 0.36, 72), clay('#efe3cc'), [0, -0.2, 0]);
-  const base = mesh(new THREE.CylinderGeometry(4.55, 4.1, 0.42, 72), clay('#d9a184'), [0, -0.58, 0]);
+  const top = mesh(new THREE.CylinderGeometry(4.75, 4.6, 0.36, 72), clay('#f4ecdc'), [0, -0.2, 0]);
+  const base = mesh(new THREE.CylinderGeometry(4.55, 4.1, 0.42, 72), clay('#dcb79d'), [0, -0.58, 0]);
   world.add(top, base);
-  world.add(mesh(ribbon(curve, 0.98, 0.0), clay('#fbf4e6', { side: THREE.DoubleSide })), mesh(ribbon(curve, 0.8, 0.012), clay('#b9b3a6', { side: THREE.DoubleSide })));
-  const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.01, 0.045), clay('#fbf4e6'), 40);
+  world.add(mesh(ribbon(curve, 0.98, 0.0), clay('#fffaf0', { side: THREE.DoubleSide })), mesh(ribbon(curve, 0.8, 0.012), clay('#c3beb3', { side: THREE.DoubleSide })));
+  const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.01, 0.045), clay('#fffaf0'), 40);
   const o = new THREE.Object3D();
   for (let i = 0; i < 40; i++) { const p = curve.getPointAt(i / 40), t = curve.getTangentAt(i / 40); o.position.set(p.x, 0.024, p.z); o.rotation.y = Math.atan2(-t.z, t.x); o.updateMatrix(); dash.setMatrixAt(i, o.matrix); }
   world.add(dash);
 
   // Hills and trees
-  const sage = clay('#b3c5a3'), deep = clay('#94ac84');
+  const sage = clay('#c0cfb1'), deep = clay('#a3b893');
   for (const [x, z, r] of [[-1.7, 0.9, 0.7], [-2.2, 0.35, 0.46], [1.75, -0.95, 0.62], [4.05, -1.3, 0.42], [-4.0, 0.4, 0.34]]) { const h = mesh(new THREE.SphereGeometry(r, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2), sage, [x, -0.02, z]); h.scale.y = 0.62; world.add(h); }
   for (const [x, z, s] of [[-1.0, 1.55, 1], [-1.35, 1.9, 0.8], [1.9, 0.9, 1], [2.25, 0.5, 0.75], [1.3, -1.6, 0.85], [-2.2, -1.0, 1], [-1.9, -1.45, 0.75], [3.9, 1.7, 0.9], [-0.6, -3.95, 0.8], [1.6, 3.7, 0.9], [-3.1, 3.0, 0.8], [3.8, -2.3, 0.7]]) {
     const tree = new THREE.Group();
@@ -48,7 +48,7 @@ export const createDiorama = (box: HTMLElement, still: boolean, on: { hover: (r:
     world.add(tree);
   }
   // Depot with a beacon that sends and receives
-  const cream = clay('#fff5e2'), roofing = clay('#cf7550');
+  const cream = clay('#fffaf1'), roofing = clay('#d58a69');
   world.add(mesh(new RoundedBoxGeometry(1.3, 0.62, 0.9, 5, 0.07), cream, [0, 0.31, -0.1]), mesh(new RoundedBoxGeometry(1.42, 0.14, 1.02, 4, 0.06), roofing, [0, 0.67, -0.1]));
   for (const x of [-0.36, 0, 0.36]) world.add(mesh(new RoundedBoxGeometry(0.26, 0.36, 0.05, 3, 0.02), clay('#8896a0'), [x, 0.2, 0.36]));
   world.add(mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.45, 10), clay('#8896a0'), [0, 0.95, -0.1]));

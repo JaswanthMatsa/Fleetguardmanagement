@@ -72,10 +72,10 @@ const ScenarioSimulator = () => {
         </Card>
         <HeadroomCard data={result?.cognitiveHeadroom} />
         <div className="space-y-4">
-          <RiskCard score={result?.riskScore} level={result?.riskLevel} factors={result?.featureContributions} />
+          <RiskCard score={result?.riskScore} level={result?.riskLevel} factors={result?.featureContributions} source={result?.mlSource} />
           <div className="grid grid-cols-2 gap-3">
             <Stat label="Recovery time" value={result ? result.recoveryWindowSec.toFixed(1) : '—'} unit="s" />
-            <Stat label="Scored by" value={!result ? '—' : result.mlSource === 'fastapi_ml' ? 'ML model' : 'Rules'} />
+            <Stat label="Scored by" value={!result ? '—' : result.mlSource === 'fastapi_ml' ? 'ML model' : 'Formula'} />
           </div>
         </div>
       </div>

@@ -151,7 +151,7 @@ const LiveTracking = () => {
 
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
         <BandCard data={safety?.band} disabled={!driving} onSimulate={(on) => post('/simulation/band', { on })} />
-        <RiskCard score={safety?.mlRisk.riskScorePct} level={safety?.mlRisk.riskLevel} factors={safety?.mlRisk.featureContributions} />
+        <RiskCard score={safety?.mlRisk.riskScorePct} level={safety?.mlRisk.riskLevel} factors={safety?.mlRisk.featureContributions} source={safety?.mlRisk.source} />
         <ResponseCard key={plate} data={safety} />
         <Card title="Demo" className="space-y-3">
           <Segmented label="Scenario" value={demo} options={DEMOS} onChange={async (scenario) => { if (await post('/simulation/trigger-scenario', { scenario })) { setDemo(scenario); setStory(0); } }} />
