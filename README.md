@@ -1,5 +1,7 @@
 # FleetGuard AI
 
+[![CI and deploy](https://github.com/JaswanthMatsa/Fleetguardmanagement/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/JaswanthMatsa/Fleetguardmanagement/actions/workflows/ci.yml)
+
 FleetGuard watches over truck drivers. A rule-based safety engine warns a driver before they fall asleep. Small, explainable models score risk, and a copilot answers questions with sources. It runs for free on Cloudflare Pages and Render.
 
 > **What is real and what is not.** Alerts come from rules, never from a language model. The fatigue watch was tested on **58 real people** at home, not on drivers. The live risk score learned from **simulated** labels. The brake model learned from **60,000 real Scania truck records**, but FleetGuard's own trucks only replay that data as an example. [docs/EXPERIMENTAL_RESULTS.md](docs/EXPERIMENTAL_RESULTS.md) has every number, including the ones that are not flattering.
@@ -30,7 +32,7 @@ Speaking and listening use the browser, so they are free. Buddy answers in the l
 ```text
 Cloudflare Pages (static)                 Render free service, one container
 React, Three.js, GSAP   ── HTTPS, wss ──► Express API, safety engine, simulator ──► SQLite (rebuilt on start)
-                                              │                                       or Supabase via DATABASE_URL
+                                              │                                       or Neon via DATABASE_URL
                                               ▼ localhost only
                                           Python service: LightGBM + TreeSHAP, BM25 + FAISS, copilot
                                               │
@@ -142,27 +144,9 @@ python run_edge_worker.py
 
 ## Deploy for free
 
-**1. Backend on Render.** Push the repository to GitHub. In Render choose **New, Blueprint** and pick it: `render.yaml` sets everything up. Leave `DATABASE_URL` empty for a demo that rebuilds itself on each start. Note the service address, and read the demo password under `SEED_PASSWORD` in the service's environment.
+Cloudflare Pages, Render and Neon, at ₹0 a month. Follow [DEPLOYMENT.md](DEPLOYMENT.md). See also [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md) and [ROLLBACK.md](ROLLBACK.md).
 
-**2. Frontend on Cloudflare Pages.** Create a Pages project from the same repository:
-
-| Setting | Value |
-|---|---|
-| Root directory | `frontend` |
-| Build command | `npm ci && npm run build` |
-| Output directory | `dist` |
-| `VITE_API_URL` | `https://YOUR-SERVICE.onrender.com/api` |
-| `NODE_VERSION` | `22` |
-
-**3. Connect them.** In Render set `FRONTEND_URL` to your Pages address. To allow preview builds too: `https://NAME.pages.dev,https://*.NAME.pages.dev`.
-
-Good to know:
-
-- A free Render service sleeps after 15 quiet minutes and takes about a minute to wake. The sign-in page wakes it and says so.
-- **Its disk is wiped on every restart.** To keep data, create a free Supabase project and set `DATABASE_URL` to its **session pooler** address (port 5432). Tables are created on the first start, and demo data is added only while the database is empty.
-- Pages serves `index.html` for unknown addresses when there is no `404.html`, so no `_redirects` file is needed. Do not add a `404.html`.
-- Measured with 512 MB and 0.1 CPU in Docker, with SQLite and one browser open: about 225 MB for both processes, ready in about 35 seconds, answers in about one second without an LLM.
-- Try the image yourself: `docker build -t fleetguard . && docker run -p 5000:5000 -e JWT_SECRET=$(openssl rand -hex 32) fleetguard`
+Try the production image yourself: `docker build -t fleetguard . && docker run -p 5000:5000 -e JWT_SECRET=$(openssl rand -hex 32) fleetguard`
 
 ## Repeat the experiments
 

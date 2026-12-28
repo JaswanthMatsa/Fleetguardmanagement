@@ -21,7 +21,9 @@ RUN python3 -m venv /venv
 ENV PATH=/venv/bin:$PATH NODE_ENV=production OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MALLOC_ARENA_MAX=2 PYTHONDONTWRITEBYTECODE=1
 COPY ml/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
+# start.sh picks the database client, so the app user must own node_modules/.prisma. Nothing else is writable.
 COPY --from=build /app/backend/node_modules /app/backend/node_modules
+COPY --from=build --chown=node:node /app/backend/node_modules/.prisma /app/backend/node_modules/.prisma
 COPY --from=build /app/backend/dist /app/backend/dist
 COPY --from=build /app/backend/prisma /app/backend/prisma
 COPY --from=build /app/backend/prisma-clients /app/backend/prisma-clients
@@ -32,5 +34,7 @@ COPY ml/artifacts /app/ml/artifacts
 COPY ml/knowledge /app/ml/knowledge
 COPY ml/experiments/results /app/ml/experiments/results
 COPY deploy/start.sh /app/start.sh
+USER node
 EXPOSE 5000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["/app/start.sh"]

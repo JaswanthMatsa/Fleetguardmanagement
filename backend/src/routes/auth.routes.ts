@@ -1,13 +1,17 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { problem } from '../lib/http';
 import { rateLimit } from '../lib/rate-limit';
 import { prisma } from '../lib/prisma';
 import { authenticateJwt, AuthRequest, signToken } from '../middleware/auth.middleware';
 import { adminOnly } from '../middleware/rbac.middleware';
 
-const ROLES = ['ADMIN', 'FLEET_MANAGER', 'MAINTENANCE_MANAGER', 'DRIVER'];
+const ROLES = ['ADMIN', 'FLEET_MANAGER', 'MAINTENANCE_MANAGER', 'DRIVER'] as const;
 
 const router = Router();
+const UNKNOWN = bcrypt.hashSync('nobody', 10); // compared when the email is unknown, so both answers take equally long
+const newUser = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(8).max(72), name: z.string().trim().min(1).max(80), role: z.enum(ROLES).default('FLEET_MANAGER') });
 // POST /api/auth/login
 router.post('/login', rateLimit(10, 60_000, (req) => `${req.ip}|${String(req.body?.email).toLowerCase()}`), async (req: Request, res: Response) => {
   try {
@@ -22,12 +26,8 @@ router.post('/login', rateLimit(10, 60_000, (req) => `${req.ip}|${String(req.bod
       include: { driver: true }
     });
 
-    if (!user) {
-      return res.status(401).json({ error: 'Invalid email or password' });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
+    const isMatch = await bcrypt.compare(password.slice(0, 200), user?.password ?? UNKNOWN);
+    if (!user || !isMatch) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
@@ -52,17 +52,11 @@ router.post('/login', rateLimit(10, 60_000, (req) => `${req.ip}|${String(req.bod
 // POST /api/auth/register
 router.post('/register', authenticateJwt, adminOnly, async (req: Request, res: Response) => {
   try {
-    const { email, password, name, role } = req.body;
+    const parsed = newUser.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: problem(parsed.error) });
+    const { email, password, name, role } = parsed.data;
 
-    if (!email || !password || !name) {
-      return res.status(400).json({ error: 'Name, email, and password are required' });
-    }
-
-    if (role && !ROLES.includes(role)) {
-      return res.status(400).json({ error: `Role must be one of ${ROLES.join(', ')}` });
-    }
-
-    const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase().trim() } });
+    const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       return res.status(409).json({ error: 'User with this email already exists' });
     }
@@ -70,10 +64,10 @@ router.post('/register', authenticateJwt, adminOnly, async (req: Request, res: R
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
       data: {
-        email: email.toLowerCase().trim(),
+        email,
         password: hashedPassword,
         name,
-        role: role || 'FLEET_MANAGER'
+        role
       }
     });
 

@@ -1,9 +1,23 @@
+import { fail } from '../lib/http';
 import { Router, Request, Response } from 'express';
 import { adminOnly, staffOnly, staffOrMaintenance } from '../middleware/rbac.middleware';
+import { z } from 'zod';
+import { problem } from '../lib/http';
+import { TRIP_FIELDS } from '../lib/trip-fields';
 import { prisma } from '../lib/prisma';
 import { TelemetrySimulator } from '../services/telemetry.simulator';
 
 const router = Router();
+const pct = z.coerce.number().min(0).max(100);
+const vehicleSchema = z.object({
+  plateNumber: z.string().trim().toUpperCase().min(3).max(20),
+  model: z.string().trim().min(1).max(80),
+  manufacturer: z.string().trim().max(80).optional(),
+  healthScore: pct.optional(),
+  fuelLevel: pct.optional(),
+  driverId: z.string().max(60).nullish(),
+  status: z.enum(['ACTIVE', 'INACTIVE', 'MAINTENANCE', 'STOPPED']).optional()
+});
 // GET /api/vehicles
 router.get('/', staffOrMaintenance, async (req: Request, res: Response) => {
   try {
@@ -25,7 +39,8 @@ router.get('/', staffOrMaintenance, async (req: Request, res: Response) => {
         },
         trips: {
           where: { status: 'IN_PROGRESS' },
-          take: 1
+          take: 1,
+          select: TRIP_FIELDS
         }
       },
       orderBy: { plateNumber: 'asc' }
@@ -70,7 +85,8 @@ router.get('/:id', staffOrMaintenance, async (req: Request, res: Response) => {
         },
         trips: {
           orderBy: { createdAt: 'desc' },
-          take: 5
+          take: 5,
+          select: TRIP_FIELDS
         },
         driverSafetyEvents: {
           orderBy: { createdAt: 'desc' },
@@ -96,19 +112,17 @@ router.get('/:id', staffOrMaintenance, async (req: Request, res: Response) => {
 // POST /api/vehicles
 router.post('/', staffOnly, async (req: Request, res: Response) => {
   try {
-    const { plateNumber, model, manufacturer, healthScore, fuelLevel, driverId, status } = req.body;
-
-    if (!plateNumber || !model) {
-      return res.status(400).json({ error: 'Plate number and model are required' });
-    }
+    const parsed = vehicleSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: problem(parsed.error) });
+    const { plateNumber, model, manufacturer, healthScore, fuelLevel, driverId, status } = parsed.data;
 
     const vehicle = await prisma.vehicle.create({
       data: {
-        plateNumber: plateNumber.toUpperCase().trim(),
+        plateNumber,
         model,
         manufacturer: manufacturer || 'Volvo Trucks',
-        healthScore: healthScore !== undefined ? parseFloat(healthScore) : 98.0,
-        fuelLevel: fuelLevel !== undefined ? parseFloat(fuelLevel) : 85.0,
+        healthScore: healthScore ?? 98.0,
+        fuelLevel: fuelLevel ?? 85.0,
         driverId: driverId || null,
         status: status || 'ACTIVE'
       }
@@ -117,7 +131,7 @@ router.post('/', staffOnly, async (req: Request, res: Response) => {
     return res.status(201).json(vehicle);
   } catch (error: any) {
     console.error('Create vehicle error:', error);
-    return res.status(500).json({ error: 'Failed to create vehicle: ' + error.message });
+    return fail(res, 'Failed to create vehicle', error);
   }
 });
 
@@ -125,15 +139,9 @@ router.post('/', staffOnly, async (req: Request, res: Response) => {
 router.patch('/:id', staffOrMaintenance, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { status, healthScore, fuelLevel, driverId, model, manufacturer } = req.body;
-
-    const data: any = {};
-    if (status !== undefined) data.status = status;
-    if (healthScore !== undefined) data.healthScore = parseFloat(healthScore);
-    if (fuelLevel !== undefined) data.fuelLevel = parseFloat(fuelLevel);
-    if (driverId !== undefined) data.driverId = driverId || null;
-    if (model !== undefined) data.model = model;
-    if (manufacturer !== undefined) data.manufacturer = manufacturer;
+    const parsed = vehicleSchema.omit({ plateNumber: true }).partial().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: problem(parsed.error) });
+    const data = { ...parsed.data, ...(parsed.data.driverId !== undefined && { driverId: parsed.data.driverId || null }) };
 
     const updated = await prisma.vehicle.update({
       where: { id },
@@ -142,7 +150,7 @@ router.patch('/:id', staffOrMaintenance, async (req: Request, res: Response) => 
 
     return res.status(200).json(updated);
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to update vehicle' });
+    return fail(res, 'Failed to update vehicle', error);
   }
 });
 
@@ -167,7 +175,7 @@ router.delete('/:id', adminOnly, async (req: Request, res: Response) => {
     return res.status(200).json({ message: 'Vehicle deleted successfully' });
   } catch (error: any) {
     console.error('Delete vehicle error:', error);
-    return res.status(500).json({ error: 'Failed to delete vehicle: ' + error.message });
+    return fail(res, 'Failed to delete vehicle', error);
   }
 });
 

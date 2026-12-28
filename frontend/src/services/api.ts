@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { API_URL } from '../lib/backend';
 
-const api = axios.create({ baseURL: API_URL });
+const api = axios.create({ baseURL: API_URL, timeout: 75_000 }); // long enough for a sleeping server and for the copilot
 
 export const signOut = () => {
   localStorage.removeItem('token');

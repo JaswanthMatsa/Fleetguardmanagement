@@ -66,8 +66,12 @@ async function main() {
 
   const saltRounds = 10;
   // On a public server set SEED_PASSWORD, so that the well-known demo passwords do not work there.
-  const password = (known: string) => bcrypt.hash(process.env.SEED_PASSWORD || known, saltRounds);
-  const [adminPassword, managerPassword, driverPassword] = await Promise.all(['admin123', 'manager123', 'driver123'].map(password));
+  // The admin can have one of their own, so that the others can be shared with a visitor.
+  const { SEED_PASSWORD, SEED_ADMIN_PASSWORD } = process.env;
+  if (process.env.NODE_ENV === 'production' && !SEED_PASSWORD) console.warn('SEED_PASSWORD is not set: the demo accounts use the well-known passwords.');
+  const [adminPassword, managerPassword, driverPassword] = await Promise.all(
+    [SEED_ADMIN_PASSWORD || SEED_PASSWORD || 'admin123', SEED_PASSWORD || 'manager123', SEED_PASSWORD || 'driver123'].map((p) => bcrypt.hash(p, saltRounds))
+  );
 
   // 1. Seed Users
   const adminUser = await prisma.user.create({

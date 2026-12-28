@@ -1,10 +1,21 @@
+import { fail } from '../lib/http';
 import { Router, Request, Response } from 'express';
 import { sendSafetyReport } from '../services/report.service';
 import { STAFF, staffOnly } from '../middleware/rbac.middleware';
+import { z } from 'zod';
+import { problem } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { emitSafetyAlert, SafetyAlertPayload } from '../socket/telemetry.socket';
 
 const router = Router();
+const num = (min: number, max: number) => z.coerce.number().min(min).max(max).nullish();
+const eventSchema = z.object({
+  vehicleId: z.string().max(60).nullish(), driverId: z.string().max(60).nullish(), tripId: z.string().max(60).nullish(),
+  eventType: z.string().regex(/^[A-Za-z0-9_ -]{1,60}$/).default('DRIVER_DROWSINESS'),
+  severity: z.string().toUpperCase().pipe(z.enum(['INFO', 'WARNING', 'CRITICAL'])).default('WARNING'),
+  stage: z.coerce.number().int().min(0).max(3).default(2),
+  earValue: num(0, 1), closureDuration: num(0, 3600), latitude: num(-90, 90), longitude: num(-180, 180)
+});
 // Handler function for fetching safety events
 const getSafetyEvents = async (req: Request, res: Response) => {
   try {
@@ -49,18 +60,20 @@ const getSafetyEvents = async (req: Request, res: Response) => {
 // Handler function for receiving and broadcasting safety alerts
 const recordSafetyEvent = async (req: Request, res: Response) => {
   try {
+    const parsed = eventSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ error: problem(parsed.error) });
     const {
       vehicleId,
       driverId,
       tripId,
-      eventType = 'DRIVER_DROWSINESS',
-      severity = 'WARNING',
-      stage = 2,
+      eventType,
+      severity,
+      stage,
       earValue,
       closureDuration,
       latitude,
       longitude
-    } = req.body;
+    } = parsed.data;
 
     // Auto-resolve active trip/vehicle if not provided in edge payload
     let targetVehicleId = vehicleId;
@@ -84,13 +97,13 @@ const recordSafetyEvent = async (req: Request, res: Response) => {
         vehicleId: targetVehicleId || null,
         driverId: targetDriverId || null,
         tripId: targetTripId || null,
-        eventType: String(eventType),
-        severity: String(severity).toUpperCase(),
-        stage: Number(stage),
-        earValue: earValue !== undefined ? parseFloat(earValue) : null,
-        closureDuration: closureDuration !== undefined ? parseFloat(closureDuration) : null,
-        latitude: latitude !== undefined ? parseFloat(latitude) : null,
-        longitude: longitude !== undefined ? parseFloat(longitude) : null
+        eventType,
+        severity,
+        stage,
+        earValue: earValue ?? null,
+        closureDuration: closureDuration ?? null,
+        latitude: latitude ?? null,
+        longitude: longitude ?? null
       },
       include: {
         vehicle: true,
@@ -105,8 +118,8 @@ const recordSafetyEvent = async (req: Request, res: Response) => {
     // Broadcast instant safety alert over Socket.IO
     const alertPayload: SafetyAlertPayload = {
       id: savedEvent.id,
-      vehicleId: targetVehicleId,
-      driverId: targetDriverId,
+      vehicleId: targetVehicleId ?? undefined,
+      driverId: targetDriverId ?? undefined,
       eventType: savedEvent.eventType,
       severity: savedEvent.severity as 'INFO' | 'WARNING' | 'CRITICAL',
       stage: savedEvent.stage,
@@ -123,7 +136,7 @@ const recordSafetyEvent = async (req: Request, res: Response) => {
     return res.status(201).json(savedEvent);
   } catch (error: any) {
     console.error('Record safety event error:', error);
-    return res.status(500).json({ error: 'Failed to record safety event: ' + error.message });
+    return fail(res, 'Failed to record safety event', error);
   }
 };
 
@@ -144,7 +157,7 @@ const updateSafetyEvent = async (req: Request, res: Response) => {
       if (normalized !== 'ARCHIVED') data.resolvedAt = normalized === 'RESOLVED' ? new Date() : null; // archiving keeps the date
     }
     if (notes !== undefined) {
-      data.notes = String(notes);
+      data.notes = String(notes).slice(0, 4000);
     }
 
     if (assigneeId !== undefined) {
@@ -167,7 +180,7 @@ const updateSafetyEvent = async (req: Request, res: Response) => {
     return res.status(200).json(updated);
   } catch (error: any) {
     console.error('Update safety event error:', error);
-    return res.status(500).json({ error: 'Failed to update safety event: ' + error.message });
+    return fail(res, 'Failed to update safety event', error);
   }
 };
 
@@ -186,7 +199,8 @@ const exportSafetyEventsCsv = async (_req: Request, res: Response) => {
     });
 
     const escapeCsv = (val: unknown) => {
-      const str = String(val ?? '');
+      const raw = String(val ?? '');
+      const str = /^[=+@\t\r]|^-(?!\d)/.test(raw) ? `'${raw}` : raw; // a spreadsheet must not run a note as a formula
       return `"${str.replace(/"/g, '""')}"`;
     };
 

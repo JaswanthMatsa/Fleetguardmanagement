@@ -7,6 +7,8 @@ import { Skeleton } from '../components/ui';
 import { keepSignedIn } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useLive, useLiveConnection } from '../lib/live';
+import { useServer } from '../lib/wake';
+import { ServerNotice } from '../components/ServerNotice';
 import { label, short } from '../lib/format';
 import { calm, gsap, useGSAP } from '../lib/motion';
 import { FLEET, STAFF } from '../lib/roles';
@@ -25,6 +27,7 @@ export const DashboardLayout = () => {
   useLiveConnection();
   const { user, logout } = useAuth();
   const { connected } = useLive();
+  const { server, retry } = useServer(!connected);
   const { pathname } = useLocation();
   // Remember where the menu was opened, so that it closes by itself on every page change.
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -74,6 +77,7 @@ export const DashboardLayout = () => {
           <LanguageSwitch className="max-w-32" />
         </header>
         <main id="main" ref={main} className="flex-1 overflow-y-auto overflow-x-hidden">
+          <ServerNotice server={server} retry={retry} className="mx-4 mt-4 md:mx-8" />
           <div ref={view} className="flex min-h-full flex-col">
             <ErrorBoundary key={pathname + lang}><Suspense fallback={<Loading />}><Outlet /></Suspense></ErrorBoundary>
           </div>

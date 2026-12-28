@@ -1,3 +1,4 @@
+import { fail } from '../lib/http';
 import { BandService } from '../services/band.service';
 import { Router, Request, Response } from 'express';
 import { MlClient } from '../services/ml.client';
@@ -84,7 +85,7 @@ router.post('/calculate-route', async (req: Request, res: Response) => {
       coordinates: route.coordinates
     });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Route calculation failed: ' + error.message });
+    return fail(res, 'Route calculation failed', error);
   }
 });
 
@@ -137,7 +138,7 @@ router.post('/start', async (req: Request, res: Response) => {
       state
     });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to start trip simulation: ' + error.message });
+    return fail(res, 'Failed to start trip simulation', error);
   }
 });
 
@@ -155,7 +156,7 @@ router.post('/pause', (req: Request, res: Response) => {
       message: success ? `Paused simulation for ${vehicleId}` : `Vehicle ${vehicleId} not found`
     });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to pause simulation: ' + error.message });
+    return fail(res, 'Failed to pause simulation', error);
   }
 });
 
@@ -173,7 +174,7 @@ router.post('/resume', (req: Request, res: Response) => {
       message: success ? `Resumed simulation for ${vehicleId}` : `Vehicle ${vehicleId} not found`
     });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to resume simulation: ' + error.message });
+    return fail(res, 'Failed to resume simulation', error);
   }
 });
 
@@ -191,7 +192,7 @@ router.post('/stop', async (req: Request, res: Response) => {
       message: success ? `Stopped simulation and finalized trip for ${vehicleId}` : `Vehicle ${vehicleId} not found`
     });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to stop simulation: ' + error.message });
+    return fail(res, 'Failed to stop simulation', error);
   }
 });
 
@@ -209,7 +210,7 @@ router.post('/speed', (req: Request, res: Response) => {
       message: success ? `Updated speed to ${speed} km/h for ${vehicleId}` : `Vehicle ${vehicleId} not found`
     });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to update speed: ' + error.message });
+    return fail(res, 'Failed to update speed', error);
   }
 });
 
@@ -244,7 +245,7 @@ router.post('/ingest-gps', async (req: Request, res: Response) => {
     }
     return res.status(200).json({ success: true, telemetry: result });
   } catch (error: any) {
-    return res.status(500).json({ error: 'GPS ingestion failed: ' + error.message });
+    return fail(res, 'GPS ingestion failed', error);
   }
 });
 
@@ -397,7 +398,7 @@ router.post('/run', async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error('Run simulation error:', error);
-    return res.status(500).json({ error: 'Simulation execution failed: ' + error.message });
+    return fail(res, 'Simulation execution failed', error);
   }
 });
 
@@ -420,7 +421,7 @@ router.post('/trigger-scenario', (req: Request, res: Response) => {
       message: `Triggered ${scenario} on ${vehicleId || 'all fleet vehicles'}`
     });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to trigger demo scenario: ' + error.message });
+    return fail(res, 'Failed to trigger demo scenario', error);
   }
 });
 
@@ -428,6 +429,7 @@ export let activeDemoPayload: any = null;
 
 // POST /api/simulation/demo-state (For UI Screenshot Verification)
 router.post('/demo-state', (req: Request, res: Response) => {
+  if (process.env.NODE_ENV === 'production') return res.status(404).json({ error: 'Not found' }); // it shows made-up scores
   try {
     const { mode = 'ACTIVE', vehicleId = 'KA-01-EQ-9821' } = req.body;
     const { getIO } = require('../socket/telemetry.socket');
@@ -551,7 +553,7 @@ router.post('/demo-state', (req: Request, res: Response) => {
 
     return res.status(200).json({ success: true, mode, vehicleId });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to emit demo state: ' + error.message });
+    return fail(res, 'Failed to emit demo state', error);
   }
 });
 

@@ -1,3 +1,4 @@
+import { fail } from '../lib/http';
 import { Router, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { InterventionEngine } from '../services/intervention.engine';
@@ -51,7 +52,7 @@ router.post('/evaluate', async (req: Request, res: Response) => {
 
     return res.status(200).json(assessment);
   } catch (error: any) {
-    return res.status(500).json({ error: 'Evaluation failed: ' + error.message });
+    return fail(res, 'Evaluation failed', error);
   }
 });
 

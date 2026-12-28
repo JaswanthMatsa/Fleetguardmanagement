@@ -22,6 +22,8 @@ class LlmClient:
                       for p in order if p in PROVIDERS and env.get(PROVIDERS[p][1], "").strip()]
         self.resting: dict[str, float] = {}  # provider: when it may be tried again
         self.clock = clock
+        self.daily = int(env.get("LLM_DAILY_LIMIT") or 300)  # stay well inside the free quotas; 0 turns the models off
+        self.used, self.day = 0, None
         self.http = httpx.Client(timeout=float(env.get("LLM_TIMEOUT_S", "20")), transport=transport)
 
     def status(self):
@@ -32,6 +34,12 @@ class LlmClient:
         """Returns ({text, provider, model}, None), or (None, reason) when no provider could answer."""
         if not self.ready:
             return None, "no API key set"
+        today = int(self.clock() // 86_400)
+        if today != self.day:
+            self.used, self.day = 0, today
+        if self.used >= self.daily:
+            return None, "daily limit reached"
+        self.used += 1
         reason = "all providers are resting after errors"
         for provider, base, key, model in self.ready:
             if self.resting.get(provider, 0) > self.clock():
