@@ -1,6 +1,9 @@
+import { fail } from '../lib/http';
 import crypto from 'crypto';
 import { Router, Request, Response } from 'express';
 import { adminOnly, requireRole, STAFF, staffOnly, staffOrMaintenance } from '../middleware/rbac.middleware';
+import { z } from 'zod';
+import { problem } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import bcrypt from 'bcryptjs';
 import type { AuthRequest } from '../middleware/auth.middleware';
@@ -9,6 +12,10 @@ import { BlinkService } from '../services/blink.service';
 import { TelemetrySimulator } from '../services/telemetry.simulator';
 
 const router = Router();
+const driverSchema = z.object({
+  name: z.string().trim().min(1).max(80), email: z.string().trim().toLowerCase().email().max(120), licenseNumber: z.string().trim().max(40).nullish(),
+  safetyRating: z.coerce.number().min(0).max(100).default(95), status: z.enum(['AVAILABLE', 'ON_TRIP', 'RESTING', 'OFF_DUTY']).default('AVAILABLE')
+});
 // GET /api/drivers
 router.get('/', staffOrMaintenance, async (req: AuthRequest, res: Response) => {
   try {
@@ -27,7 +34,7 @@ router.get('/', staffOrMaintenance, async (req: AuthRequest, res: Response) => {
     });
     return res.status(200).json(drivers);
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to fetch drivers: ' + error.message });
+    return fail(res, 'Failed to fetch drivers', error);
   }
 });
 
@@ -53,13 +60,10 @@ router.post('/me/fitness', requireRole('DRIVER'), async (req: AuthRequest, res: 
 // POST /api/drivers
 router.post('/', staffOnly, async (req: Request, res: Response) => {
   try {
-    const { name, email, licenseNumber, safetyRating = 95.0, status = 'AVAILABLE' } = req.body;
+    const parsed = driverSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: problem(parsed.error) });
+    const { name, email: cleanEmail, licenseNumber, safetyRating, status } = parsed.data;
 
-    if (!name || !email) {
-      return res.status(400).json({ error: 'Driver name and email are required.' });
-    }
-
-    const cleanEmail = email.toLowerCase().trim();
     const existingUser = await prisma.user.findUnique({ where: { email: cleanEmail } });
     if (existingUser) {
       return res.status(400).json({ error: 'A user with this email address already exists.' });
@@ -72,7 +76,7 @@ router.post('/', staffOnly, async (req: Request, res: Response) => {
     const user = await prisma.user.create({
       data: {
         email: cleanEmail,
-        name: name.trim(),
+        name,
         password: hashedPassword,
         role: 'DRIVER'
       }
@@ -81,9 +85,9 @@ router.post('/', staffOnly, async (req: Request, res: Response) => {
     const driver = await prisma.driver.create({
       data: {
         userId: user.id,
-        licenseNumber: licenseNumber ? licenseNumber.trim() : `DL-${Date.now().toString().slice(-8)}`,
-        safetyRating: parseFloat(safetyRating) || 95.0,
-        status: status || 'AVAILABLE'
+        licenseNumber: licenseNumber || `DL-${Date.now().toString().slice(-8)}`,
+        safetyRating,
+        status
       },
       include: {
         user: { select: { name: true, email: true } },
@@ -95,7 +99,7 @@ router.post('/', staffOnly, async (req: Request, res: Response) => {
     return res.status(201).json({ ...driver, tempPassword });
   } catch (error: any) {
     console.error('Create driver error:', error);
-    return res.status(500).json({ error: 'Failed to enroll driver: ' + error.message });
+    return fail(res, 'Failed to enroll driver', error);
   }
 });
 
@@ -137,7 +141,7 @@ router.delete('/:id', adminOnly, async (req: Request, res: Response) => {
     return res.status(200).json({ message: 'Driver and pilot credentials deleted successfully.' });
   } catch (error: any) {
     console.error('Delete driver error:', error);
-    return res.status(500).json({ error: 'Failed to delete driver: ' + error.message });
+    return fail(res, 'Failed to delete driver', error);
   }
 });
 

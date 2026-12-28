@@ -1,11 +1,19 @@
+import { fail } from '../lib/http';
 import { Router, Request, Response } from 'express';
 import { requireRole, staffOnly, STAFF } from '../middleware/rbac.middleware';
+import { z } from 'zod';
+import { problem } from '../lib/http';
+import { TRIP_FIELDS } from '../lib/trip-fields';
 import { prisma } from '../lib/prisma';
 import { sendTripReport } from '../services/report.service';
 import { OSRMService } from '../services/osrm.service';
 import { AuthRequest } from '../middleware/auth.middleware';
 
 const router = Router();
+const lat = z.coerce.number().min(-90).max(90).optional(), lng = z.coerce.number().min(-180).max(180).optional();
+const place = z.string().trim().min(1).max(160), ref = z.string().min(1).max(60);
+const tripSchema = z.object({ vehicleId: ref, driverId: ref, origin: place, destination: place, originLatitude: lat, originLongitude: lng, destinationLatitude: lat, destinationLongitude: lng });
+const statusSchema = z.object({ status: z.enum(['PLANNED', 'IN_PROGRESS', 'PAUSED', 'COMPLETED']) });
 // Drivers only ever see their own trips.
 const tripScope = (req: AuthRequest) => (req.user?.role === 'DRIVER' ? { driver: { userId: req.user.id } } : {});
 const tripReaders = requireRole(...STAFF, 'DRIVER');
@@ -19,9 +27,12 @@ router.get('/', tripReaders, async (req: AuthRequest, res: Response) => {
       where.status = status;
     }
 
+    // The route line alone can be 300 KB per trip, and no list shows it.
     const trips = await prisma.trip.findMany({
       where,
-      include: {
+      take: 500,
+      select: {
+        ...TRIP_FIELDS,
         vehicle: true,
         driver: {
           include: {
@@ -75,6 +86,7 @@ router.get('/active', tripReaders, async (req: AuthRequest, res: Response) => {
 
     return res.status(200).json({
       ...activeTrip,
+      routeGeometry: undefined, // sent once, already parsed
       parsedGeometry
     });
   } catch (error: any) {
@@ -138,6 +150,7 @@ router.get('/:id', tripReaders, async (req: AuthRequest, res: Response) => {
 
     return res.status(200).json({
       ...trip,
+      routeGeometry: undefined, // sent once, already parsed
       parsedGeometry
     });
   } catch (error: any) {
@@ -148,6 +161,8 @@ router.get('/:id', tripReaders, async (req: AuthRequest, res: Response) => {
 // POST /api/trips
 router.post('/', staffOnly, async (req: Request, res: Response) => {
   try {
+    const parsed = tripSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: problem(parsed.error) });
     const {
       vehicleId,
       driverId,
@@ -157,11 +172,7 @@ router.post('/', staffOnly, async (req: Request, res: Response) => {
       originLongitude,
       destinationLatitude,
       destinationLongitude
-    } = req.body;
-
-    if (!vehicleId || !driverId || !origin || !destination) {
-      return res.status(400).json({ error: 'vehicleId, driverId, origin, and destination are required' });
-    }
+    } = parsed.data;
 
     const origLat = originLatitude || 12.9716;
     const origLng = originLongitude || 77.5946;
@@ -191,7 +202,7 @@ router.post('/', staffOnly, async (req: Request, res: Response) => {
     return res.status(201).json(trip);
   } catch (error: any) {
     console.error('Create trip error:', error);
-    return res.status(500).json({ error: 'Failed to create trip: ' + error.message });
+    return fail(res, 'Failed to create trip', error);
   }
 });
 
@@ -199,11 +210,9 @@ router.post('/', staffOnly, async (req: Request, res: Response) => {
 router.patch('/:id/status', staffOnly, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
-
-    if (!status) {
-      return res.status(400).json({ error: 'Status is required' });
-    }
+    const parsed = statusSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: problem(parsed.error) });
+    const { status } = parsed.data;
 
     const data: any = { status };
     if (status === 'COMPLETED') {
@@ -217,7 +226,7 @@ router.patch('/:id/status', staffOnly, async (req: Request, res: Response) => {
 
     return res.status(200).json(updated);
   } catch (error: any) {
-    return res.status(500).json({ error: 'Failed to update trip status' });
+    return fail(res, 'Failed to update trip status', error);
   }
 });
 

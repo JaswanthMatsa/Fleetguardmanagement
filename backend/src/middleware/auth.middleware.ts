@@ -20,7 +20,7 @@ export const revokeSessions = (userId: string) => revoked.set(userId, Math.floor
 
 export const signToken = ({ id, email, name, role }: AuthenticatedUser) => jwt.sign({ id, email, name, role }, ENV.JWT_SECRET, { expiresIn: '24h' });
 export const verifyToken = (token: string) => {
-  const user = jwt.verify(token, ENV.JWT_SECRET) as AuthenticatedUser & { iat: number };
+  const user = jwt.verify(token, ENV.JWT_SECRET, { algorithms: ['HS256'] }) as AuthenticatedUser & { iat: number };
   if (user.iat < (revoked.get(user.id) ?? 0)) throw new Error('revoked');
   return user as AuthenticatedUser;
 };

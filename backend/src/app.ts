@@ -1,9 +1,12 @@
+import 'express-async-errors'; // a rejected handler becomes a 500 instead of ending the process
 import express, { Request, Response, NextFunction } from 'express';
 import aiRoutes from './routes/ai.routes';
 import settingsRoutes from './routes/settings.routes';
 import { MlClient } from './services/ml.client';
 import cors from 'cors';
 import { ENV } from './config/env';
+import { prisma } from './lib/prisma';
+import { rateLimit } from './lib/rate-limit';
 import { authenticateJwt, authenticateDeviceOrJwt } from './middleware/auth.middleware';
 import { staffOnly, staffOrDevice, staffOrMaintenance } from './middleware/rbac.middleware';
 import authRoutes from './routes/auth.routes';
@@ -26,12 +29,12 @@ export const createApp = () => {
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Render and nginx sit in front, so req.ip is the visitor
   app.use((_req, res, next) => {
-    res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' });
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store', 'Strict-Transport-Security': 'max-age=31536000', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'Cross-Origin-Resource-Policy': 'cross-origin' });
     next();
   });
   app.use(cors({ origin: ENV.FRONTEND_ORIGINS }));
   app.use(express.json({ limit: '200kb' }));
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
   if (ENV.NODE_ENV === 'development') {
     app.use((req: Request, _res: Response, next: NextFunction) => {
@@ -48,9 +51,21 @@ export const createApp = () => {
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.round(process.uptime()),
       database: ENV.DATABASE_URL.startsWith('file:') ? 'SQLite' : 'PostgreSQL',
-      ml: MlClient.online ? 'online' : 'offline'
+      ml: MlClient.online ? 'online' : 'offline',
+      commit: (process.env.RENDER_GIT_COMMIT ?? process.env.GIT_COMMIT)?.slice(0, 7)
     });
   });
+  // Ready means the database answers too. The host checks /health, so a sleeping database never restarts the server.
+  app.get(['/ready', '/api/ready'], rateLimit(30, 60_000), async (_req: Request, res: Response) => {
+    try {
+      await prisma.user.count();
+      res.json({ ready: true, database: 'ok', ml: MlClient.online ? 'online' : 'offline' });
+    } catch {
+      res.status(503).json({ ready: false, database: 'unreachable' });
+    }
+  });
+  // A ceiling per session, far above what the app needs. Sign-in and the copilot have tighter limits of their own.
+  app.use('/api', rateLimit(600, 60_000, (req) => req.headers.authorization?.slice(-43) ?? req.ip ?? 'unknown'));
   app.use('/api/auth', authRoutes);
 
   app.use('/api/ai', authenticateJwt, staffOrMaintenance, aiRoutes);
@@ -76,7 +91,8 @@ export const createApp = () => {
   app.use('/api/notifications', authenticateJwt, staffOnly, notificationRoutes);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    console.error('[Server Error]', err);
+    if (!err.status || err.status >= 500) console.error('[Server Error]', err?.message ?? err);
+    if (res.headersSent) return res.end();
     res.status(err.status || 500).json({ error: err.status ? err.message : 'Internal server error' });
   });
   return app;

@@ -129,3 +129,10 @@ def test_maintenance_says_it_is_a_replay():
     out = client.get("/maintenance/KA-01-EQ-9821").json()
     assert 0 <= out["failure_score"] <= 1 and "not data from this vehicle" in out["replay"]["note"]
     assert out == client.get("/maintenance/KA-01-EQ-9821").json()
+
+
+def test_daily_limit_stops_before_the_free_quota_does():
+    calls = []
+    llm = fake(lambda r: calls.append(1) or reply("hello"), GROQ_API_KEY="k", LLM_DAILY_LIMIT="2")
+    assert [llm.chat([])[1] for _ in range(3)] == [None, None, "daily limit reached"]
+    assert len(calls) == 2

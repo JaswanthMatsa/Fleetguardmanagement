@@ -5,8 +5,14 @@ import path from 'path';
 dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
-if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.startsWith('replace-with'))) {
-  throw new Error('JWT_SECRET must be set to a long random value in production');
+const secret = process.env.JWT_SECRET ?? '';
+if (process.env.NODE_ENV === 'production' && (secret.length < 32 || secret.startsWith('replace-with'))) {
+  throw new Error('JWT_SECRET must be a random value of at least 32 characters in production');
+}
+
+// Prisma sizes its pool by the CPUs it sees, and a shared host shows it all of its own. Five are plenty for one server.
+if (process.env.DATABASE_URL?.startsWith('postgres') && !process.env.DATABASE_URL.includes('connection_limit=')) {
+  process.env.DATABASE_URL += `${process.env.DATABASE_URL.includes('?') ? '&' : '?'}connection_limit=5&pool_timeout=20&connect_timeout=15`;
 }
 
 // Hosting runs on UTC. "Night", "today" and report times must follow the fleet's own clock.

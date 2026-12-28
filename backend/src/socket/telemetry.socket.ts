@@ -57,7 +57,7 @@ const vehiclesForDriver = async (userId: string) => {
 };
 
 export const setupSocketIO = (server: HttpServer): Server => {
-  const io = new Server(server, { cors: { origin: ENV.FRONTEND_ORIGINS, methods: ['GET', 'POST'] } });
+  const io = new Server(server, { cors: { origin: ENV.FRONTEND_ORIGINS, methods: ['GET', 'POST'] }, maxHttpBufferSize: 100_000 });
 
   io.use((socket, next) => {
     try {
@@ -73,7 +73,8 @@ export const setupSocketIO = (server: HttpServer): Server => {
 
     if (STAFF.includes(role)) {
       socket.join(FLEET_ROOM);
-      socket.on('demo:emit:safety:state', (assessment: any) => {
+      // Made-up states are for local screenshots only. A public server shows what the engine really decided.
+      if (ENV.NODE_ENV !== 'production') socket.on('demo:emit:safety:state', (assessment: any) => {
         io.to(FLEET_ROOM).to(`vehicle-${assessment?.vehicleId}`).emit('safety:state:update', assessment);
       });
     } else if (role === 'DRIVER') {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -7,7 +7,8 @@ import { homeFor } from '../lib/roles';
 import { LanguageSwitch } from '../components/LanguageSwitch';
 import { t, useLang } from '../lib/i18n';
 import { FleetDiorama } from '../components/FleetDiorama';
-import { REMOTE } from '../lib/backend';
+import { useServer } from '../lib/wake';
+import { ServerNotice } from '../components/ServerNotice';
 import { Button, Field } from '../components/ui';
 
 /** Shown while developing, or when built with VITE_DEMO=true. A normal production build has none. */
@@ -27,14 +28,7 @@ export const Login = () => {
   const navigate = useNavigate();
 
   // A free server sleeps when nobody visits. Wake it as soon as this page opens, and say so if it takes a while.
-  const [waking, setWaking] = useState(false);
-  useEffect(() => {
-    if (!REMOTE) return;
-    const slow = window.setTimeout(() => setWaking(true), 2500);
-    const done = () => { clearTimeout(slow); setWaking(false); };
-    api.get('/health', { timeout: 120_000 }).then(done, done);
-    return () => clearTimeout(slow);
-  }, []);
+  const { server, retry } = useServer();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -66,7 +60,7 @@ export const Login = () => {
           {error && <p role="alert" className="text-sm text-bad">{t(error)}</p>}
           <Button type="submit" kind="primary" busy={busy} className="!h-11 w-full">Sign in</Button>
         </form>
-        {waking && <p role="status" className="mt-4 rounded-2xl bg-sand/70 p-3 text-sm text-ink-2">{t('The server was asleep and is starting. This takes about a minute.')}</p>}
+        <ServerNotice server={server} retry={retry} className="mt-4" />
         {DEMO.length > 0 && (<div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-5 text-sm text-muted">
           {t('Demo')}
           {DEMO.map(([name, mail, pass]) => (
