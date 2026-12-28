@@ -1,6 +1,6 @@
 # Deploying for ₹0
 
-Cloudflare Pages (website) + Render (API and ML) + Neon (database). None of them needs a card for the free plan. If one asks for a card, stop: without a card there can be no charge.
+Cloudflare Workers static assets (website) + Render (API and ML) + Neon (database). None of them needs a card for the free plan. If one asks for a card, stop: without a card there can be no charge.
 
 ## First time
 
@@ -11,26 +11,26 @@ Cloudflare Pages (website) + Render (API and ML) + Neon (database). None of them
 | Variable | Value |
 |---|---|
 | `DATABASE_URL` | The Neon connection string |
-| `FRONTEND_URL` | `https://YOUR-PROJECT.pages.dev,https://*.YOUR-PROJECT.pages.dev` |
+| `FRONTEND_URL` | `https://fleetguard.YOUR-SUBDOMAIN.workers.dev` |
 | `GROQ_API_KEY` and the other keys | Leave empty, or one free key |
 
 Render makes `JWT_SECRET`, `SEED_ADMIN_PASSWORD` and `SEED_PASSWORD` itself. Read the last two under **Environment**. Share only `SEED_PASSWORD` (manager and driver) with reviewers.
 
-**3. Cloudflare.** Create a Pages project, and an API token with the single permission **Account, Cloudflare Pages, Edit**.
+**3. Cloudflare.** Create an API token from the template **Edit Cloudflare Workers**, for your account only. The first deployment creates the site from `frontend/wrangler.jsonc`.
 
 **4. GitHub.** Under **Settings, Secrets and variables, Actions** add:
 
 | Secret | Value |
 |---|---|
 | `RENDER_DEPLOY_HOOK` | Render service, Settings, Deploy Hook |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | From step 3 |
+| `CLOUDFLARE_API_TOKEN` | From step 3 |
 | `SMOKE_PASSWORD` | The value of `SEED_PASSWORD` |
 
 | Variable | Value |
 |---|---|
 | `RENDER_URL` | `https://YOUR-SERVICE.onrender.com` |
-| `PAGES_URL` | `https://YOUR-PROJECT.pages.dev` |
-| `PAGES_PROJECT` | The Pages project name |
+| `CLOUDFLARE_ACCOUNT_ID` | In the address of the Cloudflare dashboard |
+| `SITE_URL` | `https://fleetguard.YOUR-SUBDOMAIN.workers.dev` |
 
 ## Every time after that
 
@@ -39,7 +39,7 @@ Push or merge to `master`. GitHub Actions runs all checks, deploys the backend, 
 Check a deployment by hand:
 
 ```bash
-API=https://YOUR-SERVICE.onrender.com WEB=https://YOUR-PROJECT.pages.dev EMAIL=manager@fleetguard.ai PASSWORD=... node deploy/smoke.mjs
+API=https://YOUR-SERVICE.onrender.com WEB=https://fleetguard.YOUR-SUBDOMAIN.workers.dev EMAIL=manager@fleetguard.ai PASSWORD=... node deploy/smoke.mjs
 ```
 
 ## Limits of the free plans
@@ -54,7 +54,7 @@ Read from the providers' pages on 28 December 2026. They change.
 | | 5 GB outgoing traffic a month | Services stop until next month if no card is on file |
 | | 500 build minutes a month | No new builds until next month |
 | Neon | 1 GB, 100 compute hours, 5 GB traffic | Suspended until next month; data is kept |
-| Cloudflare Pages | 500 builds a month | No new builds until next month |
+| Cloudflare | Requests for static files are free and unlimited | Builds run in GitHub Actions |
 
 An open Live page uses about 17 KB/s, or 60 MB an hour, so 5 GB is roughly 80 hours of watching. Do not add a service that pings the server to keep it awake.
 

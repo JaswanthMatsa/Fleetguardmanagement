@@ -144,7 +144,7 @@ python run_edge_worker.py
 
 ## Deploy for free
 
-Cloudflare Pages, Render and Neon, at ₹0 a month. Follow [DEPLOYMENT.md](DEPLOYMENT.md). See also [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md) and [ROLLBACK.md](ROLLBACK.md).
+Cloudflare, Render and Neon, at ₹0 a month. Follow [DEPLOYMENT.md](DEPLOYMENT.md). See also [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md) and [ROLLBACK.md](ROLLBACK.md).
 
 Try the production image yourself: `docker build -t fleetguard . && docker run -p 5000:5000 -e JWT_SECRET=$(openssl rand -hex 32) fleetguard`
 
