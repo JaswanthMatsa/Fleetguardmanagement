@@ -37,4 +37,5 @@ COPY deploy/start.sh /app/start.sh
 USER node
 EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["/app/start.sh"]
+# Through sh, because the file is not marked executable when it was committed on Windows.
+CMD ["sh", "/app/start.sh"]
