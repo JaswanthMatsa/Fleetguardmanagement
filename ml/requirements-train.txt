@@ -1,0 +1,6 @@
+# Everything needed to repeat the experiments and run the tests. Versions match the committed results.
+-r requirements.txt
+scikit-learn==1.10.0
+pandas==3.1.2
+joblib
+pytest==9.2.0

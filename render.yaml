@@ -1,0 +1,34 @@
+# Render Blueprint: one free web service that holds the backend and the ML service.
+# New > Blueprint > pick this repository. Render asks for the values marked sync: false.
+services:
+  - type: web
+    name: fleetguard
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SEED_PASSWORD # password of the demo accounts. Read it in the Render dashboard.
+        generateValue: true
+      - key: FRONTEND_URL # your Cloudflare address, for example https://fleetguard.pages.dev,https://*.fleetguard.pages.dev
+        sync: false
+      - key: DATABASE_URL # empty: demo data, rebuilt on every start. Or a Supabase session pooler address.
+        sync: false
+      - key: SEED_DEMO # fills an outside database once, only while it is empty
+        value: "true"
+      - key: GROQ_API_KEY # optional. Without any key, answers quote the sources.
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: FLEET_TIMEZONE
+        value: Asia/Kolkata
+      - key: SIM_PAUSE_WHEN_IDLE
+        value: "true"
+      - key: BROADCAST_EVERY
+        value: "2"
+      - key: RETENTION_DAYS
+        value: "7"

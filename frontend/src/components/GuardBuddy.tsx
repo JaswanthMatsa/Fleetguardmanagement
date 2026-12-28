@@ -4,7 +4,7 @@ import { ArrowUp, ArrowUpRight, X } from 'lucide-react';
 import { ask, openAssistant, useAssistant } from '../lib/assistant';
 import { useFleetMood } from '../lib/mood';
 import { calm, gsap, useGSAP } from '../lib/motion';
-import { can3d } from '../three/stage';
+import { can3d } from '../three/support';
 import type { createBuddy, Mood } from '../three/buddy';
 import { Answer } from './Answer';
 import { BuddyFace } from './BuddyFace';
@@ -63,7 +63,7 @@ export const GuardBuddy = () => {
   const submit = (e: FormEvent) => { e.preventDefault(); void ask(q); setQ(''); };
 
   return (
-    <div className="pointer-events-none fixed bottom-2 right-2 z-[500] flex flex-col items-end lg:bottom-[4.6rem] lg:left-0 lg:right-auto lg:w-60 lg:items-center">
+    <div className={`${full ? 'max-lg:hidden' : ''} pointer-events-none fixed bottom-2 right-2 z-[500] flex flex-col items-end lg:bottom-[4.6rem] lg:left-0 lg:right-auto lg:w-60 lg:items-center`}>
       {show && (
         <section ref={drawer} aria-label="Guard Buddy" className="pointer-events-auto mb-1 flex max-h-[min(40rem,calc(100dvh-8rem))] w-[min(26rem,calc(100vw-1rem))] lg:fixed lg:bottom-5 lg:left-[15.75rem] lg:mb-0 lg:max-h-[min(42rem,calc(100dvh-2.5rem))] flex-col overflow-hidden rounded-3xl border border-line bg-base shadow-lift">
           <header className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
@@ -88,7 +88,7 @@ export const GuardBuddy = () => {
       )}
       <button ref={button} type="button" aria-expanded={full ? undefined : show} aria-label={`Guard Buddy. ${status}`} title={status}
         onClick={() => { buddy.current?.greet(); if (full) document.getElementById('ask')?.focus(); else openAssistant(!open); }}
-        className="pointer-events-auto relative h-26 w-22 rounded-3xl lg:h-40 lg:w-36 [@media(max-height:820px)]:lg:h-28 [@media(max-height:820px)]:lg:w-26">
+        className="pointer-events-auto relative h-22 w-19 rounded-3xl lg:h-40 lg:w-36 [@media(max-height:820px)]:lg:h-28 [@media(max-height:820px)]:lg:w-26">
         {!solid && <BuddyFace color={FLAT[mood]} className="absolute inset-2 h-[calc(100%-1rem)] w-[calc(100%-1rem)]" />}
         <div ref={box} className="absolute inset-0" />
       </button>

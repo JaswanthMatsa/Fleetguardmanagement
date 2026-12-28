@@ -1,44 +1,50 @@
 # FleetGuard AI
 
-FleetGuard AI is an end-to-end fleet operations and proactive driver-safety platform combining a React dashboard, a Node.js/Express API, real-time 10 Hz vehicle telemetry, a MediaPipe 478-point Edge ADAS webcam worker, and a FastAPI ML predictive risk microservice. The repository also includes an ML evaluation/calibration workspace (`ml/`) for real-world dataset benchmarking.
+FleetGuard watches over truck drivers. A rule-based safety engine warns a driver before they fall asleep. Small, explainable models score risk, and a copilot answers questions with sources. It runs for free on Cloudflare Pages and Render.
 
-> **Project status:** The full stack runs locally or with Docker Compose + PostgreSQL. Eye closure is detected by a [model tested on real people](#eye-model). The accident-risk score is still trained on **synthetic** data only. A separate blink model was tested on real people ([results](#results-on-real-people)) and is not used for alerts. The video training code (`YawDD`, `UTA-RLDD`, `DMD`) is ready, but the data has to be requested from its owners (see [FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md](FLEETGUARD_ROADMAP_AND_GAP_ANALYSIS.md)).
+> **What is real and what is not.** Alerts come from fixed rules, never from a model. The live risk score is trained on **simulated** labels. The drowsiness study uses **58 real people**, and the brake failure study is written for **real Scania trucks**. [docs/EXPERIMENTAL_RESULTS.md](docs/EXPERIMENTAL_RESULTS.md) has every number, including the ones that are not flattering.
 
 ## What it includes
 
-- **Fleet command center:** Operations KPIs, Live GIS Cockpit, Risk Intelligence, Scenario Simulator, Vehicles, Drivers, Trip History, Incidents, and Settings views.
-- **Live road tracking & playback:** Real OpenStreetMap turn-by-turn road geometry via OSRM, Socket.IO 10 Hz updates, **`1× / 10× / 50×` Demo Playback Speed**, and **`Use Device GPS`** external coordinate ingestion.
-- **Live Edge ADAS vision (`5050`):** Built-in Python worker ([run_edge_worker.py](run_edge_worker.py) / [ml/src/edge_worker.py](ml/src/edge_worker.py)) using OpenCV + Google's **MediaPipe 478-point `FaceLandmarker`** for real-time `EAR`, `MAR`, head pose (`pitch`, `yaw`, `roll`), eyelid closure timing, Stage 0–3 warnings, MJPEG `/video_feed`, and live threshold calibration (`/config`).
-- **Closed-loop safety & patent engines:** Two-timescale Stage 1 Macro Fatigue (`MFI`), Stage 2 Time-to-Critical (`TTC`) regression forecasting, Kinematic Workload Gate (startle suppression during sharp steering), and dynamic circadian recovery windows (`T_rec`).
-- **ML predictive risk (`5001`):** FastAPI service ([ml/src/app.py](ml/src/app.py)) wired to both the 10 Hz loop and the Scenario Simulator, returning risk probability, severity tier, recommended actions, and SHAP-style feature attributions.
-- **Incident audit workflow:** Filterable incident log with **Acknowledge / Resolve**, driver debrief notes (`PATCH /api/safety/events/:id`), and **Export Audit CSV** (`GET /api/safety/export`).
-- **Verification & research artifacts:** Automated 8-suite backend verification (`test:all` with zero DB leakage), [FleetGuard_AI_Implementation_and_Results_Report.pdf](FleetGuard_AI_Implementation_and_Results_Report.pdf), and [FleetGuard_AI_Research_Specification.pdf](FleetGuard_AI_Research_Specification.pdf).
+- **Home:** the state of the fleet in one sentence, a clay model with one truck per real vehicle, key figures, and the path from a reading to advice.
+- **Guard Buddy:** a 3D helper who watches the pointer, thinks when the copilot thinks, and jumps when a driver is in danger. Click for tips, shortcuts and questions.
+- **Diagnostics:** risk per vehicle with exact SHAP values, a PDF report, and the full evidence for each model: baselines, intervals, confusion matrices, ROC curves, ablations and limits.
+- **Copilot:** answers from manuals, FleetGuard's rules and your fleet's own records. Each sentence links to its source and similarity score. Off-topic questions are refused.
+- **Live tracking:** road routes, zones, 10 readings a second, demo playback, and GPS from your own device.
+- **Safety engine:** slow-building fatigue, a time-to-limit forecast, alerts that wait out a swerve, and a recovery window.
+- **Camera worker:** MediaPipe face tracking with an eye model tested on real people. It runs on a computer with a webcam, not on the free server.
+- **Incidents, trips, roles, fit check, co-driver, wrist band, and a driver's phone app.**
 
 ## Architecture
 
 ```text
-React + TypeScript + Vite (Port 5173)
-        │ REST + Socket.IO              │ MJPEG /status (Port 5050)
-        ▼                               ▼
-Express + TypeScript API (Port 5000) ◄──► Edge ADAS Worker (OpenCV + MediaPipe 478)
-        │
-        ├── Prisma ─── SQLite (dev.db default)
-        ├── 10Hz Telemetry Simulator (OSRM routing + 1x/10x/50x + Live GPS)
-        ├── Closed-Loop Safety Engines (MFI, CH_I, TTC Forecast, Workload Gate, T_rec)
-        └── FastAPI ML Risk Microservice (Port 5001: /predict, /explain)
+Cloudflare Pages (static)                 Render free service, one container
+React, Three.js, GSAP   ── HTTPS, wss ──► Express API, safety engine, simulator ──► SQLite (rebuilt on start)
+                                              │                                       or Supabase via DATABASE_URL
+                                              ▼ localhost only
+                                          Python service: LightGBM + TreeSHAP, BM25 + FAISS, copilot
+                                              │
+                                              ▼ optional
+                                          Groq, Gemini or OpenRouter (else: quotes the sources)
 
-Python ML Research Workspace (ml/): feature extraction, replay, calibration, metrics
+On a vehicle or laptop: camera worker (port 5050), GPS and OBD devices over HTTP or MQTT
 ```
 
-Local development uses **SQLite**; the Docker image builds against **PostgreSQL**.
+| Folder | What is in it |
+|---|---|
+| `backend/` | Express API, Prisma schema, safety engine, tests |
+| `frontend/` | React app. `src/three/` holds the 3D scenes, built in code with no model files |
+| `ml/fleetguard_ml/` | Models, retrieval, copilot and LLM client used by the live service |
+| `ml/experiments/` | The studies, their questions and their results |
+| `ml/knowledge/` | The documents the copilot may cite. Add a Markdown file to teach it more |
+| `ml/src/` | The service (`app.py`), the camera worker and earlier training scripts |
+| `deploy/`, `Dockerfile`, `render.yaml` | Free hosting |
 
 ## Prerequisites
 
-- Node.js 20.19+ or 22.12+ and npm (required by the locked Vite 8 toolchain)
-- Python 3.10–3.14 for the Edge ADAS camera worker, FastAPI ML service, and optional ML research scripts (`opencv-python`, `mediapipe`, `fastapi`, `uvicorn`, `scikit-learn`, `pandas`, `numpy`, `joblib`, `pydantic`)
-- A webcam (optional; the Edge ADAS worker falls back to a simulated driver stream if no physical camera is free)
-- Docker, only for the Compose deployment
-- A MapTiler API key is optional; OpenStreetMap tiles work out of the box
+- Node.js 20.19+ or 22.12+
+- Python 3.12 or newer for the ML service
+- Optional: a webcam, Docker, and one free LLM key
 
 ## Quick start
 
@@ -48,6 +54,7 @@ Run each service in its own terminal from the repository root.
 
 ```bash
 cp .env.example .env
+cp .env.example backend/.env   # the Prisma commands read this one
 ```
 
 PowerShell equivalent:
@@ -84,37 +91,85 @@ The API listens on `http://localhost:5000`. Its health endpoint is `http://local
 
 In another terminal, from the repository root:
 
-```powershell
+```bash
 cd frontend
-Copy-Item .env.example .env
+cp .env.example .env      # PowerShell: Copy-Item .env.example .env
 npm ci
 npm run dev
 ```
 
 The camera stream is reached through the backend, so no camera URL is needed here. Vite listens on `http://localhost:5173`.
 
-### 4. Run the Edge ADAS Camera Worker (Port `5050`)
+### 4. Run the ML service (port `5001`)
 
-From the repository root (PowerShell on Windows):
-
-```powershell
-& "$env:LOCALAPPDATA\Python\bin\python.exe" run_edge_worker.py
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate      macOS and Linux: source .venv/bin/activate
+pip install -r ml/requirements.txt
+python ml/src/app.py
 ```
 
-*(If `python` works directly in your `PATH`, you can run `python run_edge_worker.py`.)*  
-Streams live annotated video at `http://localhost:5050/video_feed` and biometric metrics at `http://localhost:5050/status`.
+Without it, alerts still work, the risk score uses a built-in formula, and the copilot says that it is offline. Linux needs the `libgomp1` package; macOS needs `brew install libomp`.
 
-### 5. Run the ML Predictive Risk Microservice (Port `5001` — Optional)
+### 5. Optional: let a language model write the answers
 
-From the repository root:
+Put **one** free key in the root `.env` and restart the ML service:
 
-```powershell
-& "$env:LOCALAPPDATA\Python\bin\python.exe" ml\src\app.py
+| Provider | Variable | Get a key |
+|---|---|---|
+| Groq | `GROQ_API_KEY` | console.groq.com |
+| Google AI Studio | `GEMINI_API_KEY` | aistudio.google.com |
+| OpenRouter | `OPENROUTER_API_KEY` | openrouter.ai |
+
+If a provider fails or reaches its limit, the next one is tried, then the built-in template. Free models are renamed often: if answers say "no LLM" with an HTTP 404, set `GROQ_MODEL`, `GEMINI_MODEL` or `OPENROUTER_MODEL` to a current name. Questions and the fleet records needed to answer them are sent to that provider. Driver names, e-mail addresses, positions and heart rate are left out, but whatever you type yourself is sent as it is.
+
+### 6. Optional: run the camera worker (port `5050`)
+
+```bash
+pip install -r ml/requirements-edge.txt
+python run_edge_worker.py
 ```
 
-Run `python ml/src/train.py` once first to create `ml/models/risk_model.pkl`; until then the service scores with a formula.
+## Deploy for free
 
-Serves `/predict`, `/explain`, and `/health` on `http://localhost:5001`. If not running, the backend automatically uses its calibrated built-in heuristic fallback.
+**1. Backend on Render.** Push the repository to GitHub. In Render choose **New, Blueprint** and pick it: `render.yaml` sets everything up. Leave `DATABASE_URL` empty for a demo that rebuilds itself on each start. Note the service address, and read the demo password under `SEED_PASSWORD` in the service's environment.
+
+**2. Frontend on Cloudflare Pages.** Create a Pages project from the same repository:
+
+| Setting | Value |
+|---|---|
+| Root directory | `frontend` |
+| Build command | `npm ci && npm run build` |
+| Output directory | `dist` |
+| `VITE_API_URL` | `https://YOUR-SERVICE.onrender.com/api` |
+| `NODE_VERSION` | `22` |
+
+**3. Connect them.** In Render set `FRONTEND_URL` to your Pages address. To allow preview builds too: `https://NAME.pages.dev,https://*.NAME.pages.dev`.
+
+Good to know:
+
+- A free Render service sleeps after 15 quiet minutes and takes about a minute to wake. The sign-in page wakes it and says so.
+- **Its disk is wiped on every restart.** To keep data, create a free Supabase project and set `DATABASE_URL` to its **session pooler** address (port 5432). Tables are created on the first start, and demo data is added only while the database is empty.
+- Pages serves `index.html` for unknown addresses when there is no `404.html`, so no `_redirects` file is needed. Do not add a `404.html`.
+- Measured with 512 MB and 0.1 CPU in Docker, with SQLite and one browser open: about 225 MB for both processes, ready in about 35 seconds, answers in about one second without an LLM.
+- Try the image yourself: `docker build -t fleetguard . && docker run -p 5000:5000 -e JWT_SECRET=$(openssl rand -hex 32) fleetguard`
+
+## Repeat the experiments
+
+```bash
+pip install -r ml/requirements-train.txt
+python ml/experiments/run_all.py                    # all studies, then the report
+python ml/experiments/run_all.py risk_simulation    # or just one
+```
+
+| Study | Script | Data |
+|---|---|---|
+| A, live risk score | `risk_simulation.py` | Simulated |
+| B, drowsiness | `drowsiness.py` | UTA-RLDD blink features, downloaded from the authors' repository |
+| C, brake failure | `maintenance_aps.py` | Scania APS, downloaded from UCI |
+| D, retrieval | `rag_eval.py` | Questions in `rag_questions.json` |
+
+Seeds and library versions are fixed. Study A also writes the live model to `ml/artifacts/`, and study C adds the brake failure model to the app. Restart the ML service afterwards.
 
 ## Common commands
 
@@ -128,6 +183,7 @@ Serves `/predict`, `/explain`, and `/health` on `http://localhost:5001`. If not 
 | `npm run seed` | Seed initial demo data |
 | `npm run test:all` | Run the ordered backend scenario suite (clears forecast logs of the test vehicles; use a disposable `DATABASE_URL`) |
 | `npm run test:geofence` | Check zone and off-route rules |
+| `npm run test:ai` | Check the AI routes, privacy, outages, rate limits and CORS (needs a seeded, disposable `DATABASE_URL`) |
 | `npm run test:access` | Check roles, ingest validation, and alert dispatch |
 | `npm run benchmark:latency` | Run the safety-cycle latency benchmark |
 
@@ -142,15 +198,9 @@ Additional scenario commands are listed in `backend/package.json`.
 | `npm run lint` | Run Oxlint |
 | `npm run preview` | Preview a production build locally |
 
-### Optional ML workspace (`ml/`)
+### ML (`ml/`)
 
-Python dependencies are listed in `ml/requirements.txt`:
-
-```bash
-python -m venv .venv
-# Activate the virtual environment, then:
-python -m pip install -r ml/requirements.txt
-```
+`python -m pytest ml/tests` checks the models, SHAP sums, retrieval, refusals and the LLM fallback.
 
 Real-data extraction and evaluation also require separately obtained datasets and their labels. See [ml/PASS4_REPORT.md](ml/PASS4_REPORT.md) for the current data status, supported commands, limitations, and license/consent checklist. The DMD replay additionally requires backend dependencies and creates an isolated `pass4_replay.db` under the requested output directory.
 
@@ -160,7 +210,7 @@ The Express server mounts these route groups:
 
 | Prefix | Area |
 | --- | --- |
-| `/api/health` | Service health |
+| `/health`, `/api/health` | Service health |
 | `/api/auth` | Login, registration, and current-user endpoints |
 | `/api/vehicles` | Fleet vehicle records |
 | `/api/drivers` | Driver records |
@@ -168,13 +218,14 @@ The Express server mounts these route groups:
 | `/api/safety` and `/api/events` | Safety events, incident status updates (`PATCH /:id`), and CSV export (`GET /export`) |
 | `/api/adas` | ADAS status, camera controls, stream, and simulation hooks |
 | `/api/risk` | Risk evaluation and latest predictions |
+| `/api/ai` | `POST /copilot`, `GET /vehicles/:id/diagnostics`, `GET /vehicles/:id/report` (PDF), `GET /research`, `GET /status` |
 | `/api/analytics` | Fleet KPI and trend summaries |
 | `/api/telemetry/ingest` | Real GPS / OBD-II / CAN readings (device token or staff) |
 | `/api/notifications` | Alert channel status and test send |
 | `/api/simulation` | Scenario runner, route calc, `time-scale`, and `ingest-gps` |
 
 **Edge ADAS Worker (`localhost:5050`):** `/status`, `/video_feed`, `/toggle_camera`, `/inject_drowsiness`, `/reset_drowsiness`, `/config`.  
-**ML Risk Service (`localhost:5001`):** `/health`, `/predict`, `/explain`, `/simulate`.
+**ML service (`localhost:5001`, never public):** `/health`, `/predict`, `/explain`, `/simulate`, `/maintenance/{vehicle}`, `/copilot`, `/retrieve`, `/research`.
 
 Real-time telemetry is served over Socket.IO from the backend server. See `backend/src/routes/` and `backend/src/socket/` for endpoint and event details.
 
@@ -360,17 +411,6 @@ npm run set-password -- admin@fleetguard.ai
 - `npx prisma db push` creates or updates the local schema; `npm run seed` loads demo records.
 - `npm run seed` refuses to overwrite an already populated database unless `ALLOW_DEMO_RESET=true` is explicitly set. Use that override only for a disposable local database.
 - Local database files are intended for development; back them up before deleting or resetting them.
-
-## Repository layout
-
-```text
-backend/               Express API, Prisma schema, safety engines, and scenario tests
-frontend/              React dashboard, live map cockpit, simulator, and incident audit UI
-ml/                    FastAPI ML service (app.py), MediaPipe Edge ADAS worker (edge_worker.py), models/, and research scripts
-e2e-tests/             Browser smoke test (`npm test`); the other scripts there target older UIs
-run_edge_worker.py     Launcher for the Port 5050 Edge ADAS webcam worker
-*.md / *.pdf           Project documentation, roadmap, implementation report, and research specs
-```
 
 ## Demo login
 

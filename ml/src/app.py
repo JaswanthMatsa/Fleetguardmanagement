@@ -12,10 +12,12 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from predict import predictor  # also puts ml/ on the import path
+from fleetguard_ml.env import load_env
 from fleetguard_ml.copilot import Copilot
 from fleetguard_ml.maintenance import MaintenanceModel
 from fleetguard_ml.paths import RESULTS
 
+load_env()  # before the copilot looks for keys
 app = FastAPI(title="FleetGuard ML service", version="2.0.0")
 copilot, maintenance, started = Copilot(), MaintenanceModel(), time.time()
 

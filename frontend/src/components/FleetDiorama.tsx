@@ -5,7 +5,7 @@ import { calm } from '../lib/motion';
 import { toneOf } from '../lib/mood';
 import type { Safety, Telemetry } from '../lib/live';
 import type { createDiorama, Rig } from '../three/diorama';
-import { can3d } from '../three/stage';
+import { can3d } from '../three/support';
 
 const FLAT = { good: '#8fae7f', warn: '#e0a63f', bad: '#cf6643', mute: '#c9bda9' };
 const WORDS = { good: 'Steady', warn: 'Needs watching', bad: 'Act now', mute: 'Not driving' };

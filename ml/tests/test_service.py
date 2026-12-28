@@ -100,6 +100,15 @@ def test_rate_limit_moves_to_the_next_provider_then_to_the_template():
     assert out["generator"] == {"mode": "template", "reason": "groq: HTTP 500"} and "secret-key" not in json.dumps(out)
 
 
+def test_env_file(tmp_path, monkeypatch):
+    from fleetguard_ml.env import load_env
+    monkeypatch.setenv("FG_SET", "real"); monkeypatch.delenv("FG_NEW", raising=False)
+    (tmp_path / ".env").write_text('# note\nFG_SET="file"\nFG_NEW="a b" \nFG_EMPTY=""\n')
+    load_env(tmp_path / ".env")
+    import os
+    assert (os.environ["FG_SET"], os.environ["FG_NEW"], os.environ["FG_EMPTY"]) == ("real", "a b", "")
+
+
 def test_search_is_the_same_without_faiss(monkeypatch):
     c = Copilot(LlmClient({}))
     a = [h.chunk.id for h in c.index.search("battery is weak in the morning", 5)]

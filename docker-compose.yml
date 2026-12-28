@@ -18,6 +18,11 @@ services:
   ml:
     build: ./ml
     restart: unless-stopped
+    environment: # optional: any one key lets a language model write the copilot's answers
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      LLM_PROVIDERS: ${LLM_PROVIDERS:-groq,gemini,openrouter}
 
   backend:
     build: ./backend

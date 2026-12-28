@@ -43,7 +43,7 @@ const VehicleTab = ({ plate }: { plate: string }) => {
             <div className="grid gap-6 md:grid-cols-[auto_1fr]">
               <div><p className="display text-7xl font-semibold leading-none">{Math.round(r.riskScorePct)}<span className="text-2xl text-muted"> /100</span></p>
                 <p className="mt-3 max-w-44 text-sm text-ink-2">{model ? 'LightGBM score. It learned from simulated labels, so read it as an indicator, not the chance of a crash.' : 'The ML service is offline, so the built-in formula is scoring.'}</p></div>
-              <Contributions items={r.featureContributions.map((c) => ({ label: c.factor, impact: c.impact }))} unit={model ? 'SHAP, log-odds' : 'Share of score'} />
+              <Contributions items={r.featureContributions.map((c) => ({ label: (c.feature && WORD[c.feature]) || c.factor, impact: c.impact }))} unit={model ? 'SHAP, log-odds' : 'Share of score'} />
             </div>
           )}
           <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5"><Button kind="primary" icon={<MessageCircleQuestion />} disabled={!plate} onClick={explain}>Explain and advise</Button><Button icon={<FileDown />} busy={busy} disabled={!plate} onClick={save}>PDF report</Button></div>
@@ -71,7 +71,7 @@ const VehicleTab = ({ plate }: { plate: string }) => {
 };
 
 const TASKS = { drowsy_vs_alert: 'Drowsy or alert', low_vigilance_vs_alert: 'Dull or alert', drowsy_vs_low_vigilance: 'Drowsy or dull' } as const;
-const WORD: Record<string, string> = { ear: 'Eye openness', mar: 'Mouth openness', speed: 'Speed', steer_rate: 'Steering', lat_accel: 'Cornering', session_hours: 'Hours driven', hour_of_day: 'Time of day', cumulative_strain: 'Past alerts', engine_temp: 'Engine heat (control)' };
+const WORD: Record<string, string> = { ear: 'Eye openness', mar: 'Mouth openness', speed: 'Speed', steer_rate: 'Steering', lat_accel: 'Cornering', session_hours: 'Hours driven', hour_of_day: 'Time of day', cumulative_strain: 'Past alerts', engine_temp: 'Engine heat' };
 const PART: Record<string, string> = { mean: 'average', std: 'variation', p10: 'low end', p90: 'high end', slope: 'trend', late_minus_early: 'late against early' };
 const blink = (f: string) => { const m = f.match(/^(frequency|amplitude|duration|speed)_(.+)$/); return m && PART[m[2]] ? `Blink ${m[1]}, ${PART[m[2]]}` : undefined; };
 const pretty = (f: string) => WORD[f] ?? blink(f) ?? (f.charAt(0).toUpperCase() + f.slice(1)).replace(/_/g, ' ');

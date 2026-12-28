@@ -1,8 +1,13 @@
-FROM python:3.12-slim
-WORKDIR /app
-RUN pip install --no-cache-dir "fastapi>=0.110" "uvicorn>=0.28" "scikit-learn>=1.4" "numpy>=1.26" "pandas>=2.2" "joblib>=1.3" "pydantic>=2.6"
-COPY src ./src
-# Trains the synthetic baseline so the service starts with a model.
-RUN mkdir -p models && python src/train.py
+FROM python:3.13-slim
+WORKDIR /app/ml
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY src/app.py src/predict.py ./src/
+COPY fleetguard_ml ./fleetguard_ml
+COPY artifacts ./artifacts
+COPY knowledge ./knowledge
+COPY experiments/results ./experiments/results
+ENV ML_HOST=0.0.0.0
 EXPOSE 5001
 CMD ["python", "src/app.py"]

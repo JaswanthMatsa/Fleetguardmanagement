@@ -1,32 +1,8 @@
-# React + TypeScript + Vite
+# FleetGuard frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19, TypeScript, Vite, Tailwind, Three.js and GSAP. See the [main README](../README.md) for setup and hosting.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+- `src/three/`: the clay fleet model and Guard Buddy, built in code and loaded after the page is usable. Low-end devices, data saver and lost graphics contexts get a flat drawing.
+- `src/lib/motion.ts`: every animation goes through here and respects reduced motion.
+- `src/lib/live.ts`: one socket for the whole app. `src/lib/assistant.ts`: one conversation for the drawer and the Copilot page.
+- `src/components/Charts.tsx`: small charts with one set of rules. Colours are checked for colour-blind readers.

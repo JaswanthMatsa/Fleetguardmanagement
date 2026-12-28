@@ -1,0 +1,7 @@
+# The in-cab camera worker (run_edge_worker.py). Runs on a machine with a webcam, never on the free server.
+fastapi>=0.110.0
+uvicorn>=0.28.0
+numpy>=1.26.0
+pydantic>=2.6.0
+opencv-python-headless>=4.9.0
+mediapipe>=0.10.0

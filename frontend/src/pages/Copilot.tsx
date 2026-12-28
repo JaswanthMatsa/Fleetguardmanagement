@@ -28,7 +28,7 @@ const Copilot = () => {
   const submit = (e: FormEvent) => { e.preventDefault(); void ask(q); setQ(''); setPicked(null); };
 
   return (
-    <div ref={page} className="mx-auto grid w-full max-w-[1480px] flex-1 gap-6 p-4 pb-32 md:p-8 lg:h-[100dvh] lg:grid-cols-[minmax(0,1fr)_23rem] lg:pb-8">
+    <div ref={page} className="mx-auto grid w-full max-w-[1480px] flex-1 gap-6 p-4 md:p-8 lg:h-[100dvh] lg:grid-cols-[minmax(0,1fr)_23rem] lg:pb-8">
       <section className="flex min-h-0 min-w-0 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
           <h1 className="text-4xl font-semibold leading-none">Copilot</h1>
@@ -47,7 +47,7 @@ const Copilot = () => {
           {turns.map((t) => <Answer key={t.id} turn={t} onCite={cite} />)}
           <div ref={end} />
         </div>
-        <form onSubmit={submit} className="sticky bottom-28 flex gap-2 lg:bottom-0 rounded-3xl border border-line bg-surface p-2 shadow-lift">
+        <form onSubmit={submit} className="sticky bottom-4 flex gap-2 lg:bottom-0 rounded-3xl border border-line bg-surface p-2 shadow-lift">
           <input id="ask" aria-label="Your question" placeholder={vehicle ? `Ask about ${vehicle}` : 'Ask about a vehicle, a warning or a rule'} value={q} maxLength={600} onChange={(e) => setQ(e.target.value)} className="h-12 min-w-0 flex-1 rounded-2xl bg-transparent px-4 text-lg placeholder:text-muted focus-visible:outline-none" />
           <button type="submit" aria-label="Ask" disabled={thinking || q.trim().length < 3} className="grid size-12 place-items-center rounded-2xl bg-accent text-on-accent disabled:opacity-40"><ArrowUp className="size-5" /></button>
         </form>

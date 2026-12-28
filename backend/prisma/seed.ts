@@ -46,6 +46,7 @@ async function main() {
   ]);
   const hasExistingData = existingData.some((count) => count > 0);
   if (hasExistingData && process.env.ALLOW_DEMO_RESET !== 'true') {
+    if (process.env.SEED_DEMO === 'true') return console.log('This database already has data, so nothing was added or changed.');
     throw new Error(
       'Seed refused because this database already contains app data. Use a fresh local database, or set ALLOW_DEMO_RESET=true only when you intend to delete the seed-managed records.'
     );
