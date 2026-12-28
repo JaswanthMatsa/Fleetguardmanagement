@@ -1,7 +1,7 @@
 /** Plays the one-minute demo on Live and checks every step and spoken line. Needs both servers running: npm run test:demo */
 const { chromium } = require('playwright');
 const URL = process.env.APP_URL || 'http://localhost:5173';
-const PLATE = process.env.PLATE || 'TS-09-UB-7346';
+const PLATE = process.env.PLATE || 'MH-12-PQ-4510';
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

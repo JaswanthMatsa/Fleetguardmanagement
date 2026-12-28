@@ -74,7 +74,8 @@ export const Roc = ({ curves, main }: { curves: Record<string, [number, number][
         <title id={id}>ROC curves for {names.join(', ')}</title>
         {[0, 0.5, 1].map((v) => <g key={v} stroke="var(--color-line)"><line x1={px(0)} x2={px(1)} y1={py(v)} y2={py(v)} /><line y1={py(0)} y2={py(1)} x1={px(v)} x2={px(v)} /></g>)}
         <line x1={px(0)} y1={py(0)} x2={px(1)} y2={py(1)} stroke="var(--color-faint)" strokeDasharray="3 4" />
-        {names.map((k, i) => <polyline key={k} points={`${px(0)},${py(0)} ${curves[k].map(([a, b]) => `${px(a)},${py(b)}`).join(' ')}`} fill="none" stroke={SERIES[i]} strokeWidth="2" strokeLinejoin="round" />)}
+        {/* The main model is drawn last, so the others never hide it. */}
+        {names.map((k, i) => [k, i] as const).reverse().map(([k, i]) => <polyline key={k} points={`${px(0)},${py(0)} ${curves[k].map(([a, b]) => `${px(a)},${py(b)}`).join(' ')}`} fill="none" stroke={SERIES[i]} strokeWidth="2" strokeLinejoin="round" />)}
         {at !== null && <line x1={px(at / (n - 1))} x2={px(at / (n - 1))} y1={py(0)} y2={py(1)} stroke="var(--color-ink-2)" strokeWidth="1" />}
         {at !== null && names.map((k, i) => <circle key={k} cx={px(curves[k][at][0])} cy={py(curves[k][at][1])} r="4" fill={SERIES[i]} stroke="var(--color-surface)" strokeWidth="2" />)}
         <g fill="var(--color-muted)" fontSize="9">{[0, 0.5, 1].map((v) => <g key={v}><text x={px(v)} y={S - 17} textAnchor="middle">{v}</text><text x={P - 5} y={py(v) + 3} textAnchor="end">{v}</text></g>)}<text x={px(0.5)} y={S - 4} textAnchor="middle">False alarm rate</text><text transform={`translate(8 ${py(0.5)}) rotate(-90)`} textAnchor="middle">Caught</text></g>
