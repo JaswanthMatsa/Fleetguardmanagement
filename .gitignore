@@ -26,3 +26,5 @@ ml/replay/*.db
 osrm/
 ml/models/*.pkl
 ml/models/*_report.json
+*.tsbuildinfo
+.pytest_cache/
