@@ -2,7 +2,7 @@
 
 FleetGuard watches over truck drivers. A rule-based safety engine warns a driver before they fall asleep. Small, explainable models score risk, and a copilot answers questions with sources. It runs for free on Cloudflare Pages and Render.
 
-> **What is real and what is not.** Alerts come from fixed rules, never from a model. The live risk score is trained on **simulated** labels. The drowsiness study uses **58 real people**, and the brake failure study is written for **real Scania trucks**. [docs/EXPERIMENTAL_RESULTS.md](docs/EXPERIMENTAL_RESULTS.md) has every number, including the ones that are not flattering.
+> **What is real and what is not.** Alerts come from fixed rules, never from a model. The live risk score is trained on **simulated** labels. The drowsiness study uses **58 real people**, and the brake failure model learned from **60,000 real Scania truck records**, though FleetGuard's own demo trucks only replay that data. [docs/EXPERIMENTAL_RESULTS.md](docs/EXPERIMENTAL_RESULTS.md) has every number, including the ones that are not flattering.
 
 ## What it includes
 
@@ -169,7 +169,7 @@ python ml/experiments/run_all.py risk_simulation    # or just one
 | C, brake failure | `maintenance_aps.py` | Scania APS, downloaded from UCI |
 | D, retrieval | `rag_eval.py` | Questions in `rag_questions.json` |
 
-Seeds and library versions are fixed. Study A also writes the live model to `ml/artifacts/`, and study C adds the brake failure model to the app. Restart the ML service afterwards.
+Seeds and library versions are fixed. Study A also writes the live model to `ml/artifacts/`, and study C, which takes about 25 minutes, writes the brake failure model. Restart the ML service afterwards.
 
 ## Common commands
 

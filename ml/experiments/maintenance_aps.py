@@ -97,7 +97,7 @@ def main():
 
     prep = lambda m: make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), QuantileTransformer(output_distribution="normal", random_state=SEED), m)  # noqa: E731
     candidates = {
-        "Always healthy": (lambda: DummyClassifier(strategy="prior"), raw),
+        "No model, inspect all": (lambda: DummyClassifier(strategy="prior"), raw),
         "Logistic regression": (lambda: prep(LogisticRegression(class_weight="balanced", max_iter=1000)), raw),
         "Random forest": (lambda: make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), RandomForestClassifier(300, class_weight="balanced_subsample", min_samples_leaf=2, random_state=SEED, n_jobs=THREADS)), raw),
         "LightGBM, default": (lambda: gbm(), raw),
@@ -113,7 +113,7 @@ def main():
         p = m.predict_proba(xt[:, cols])[:, 1]
         test_p[name], cut[name], fitted[name] = p, t, m
         rows.append({"model": name, "features": len(cols), "cv_cost": cost(y, po, t), "test_cost": cost(yt, p, t), "test_cost_95ci": ci([cost(yt[b], p[b], t) for b in boots]),
-                     **ranking(yt, p), "roc_auc_95ci": ci([roc_auc_score(yt[b], p[b]) for b in boots]) if name != "Always healthy" else None, **at_threshold(yt, p, t), **calibration(yt, p),
+                     **ranking(yt, p), "roc_auc_95ci": ci([roc_auc_score(yt[b], p[b]) for b in boots]) if name != "No model, inspect all" else None, **at_threshold(yt, p, t), **calibration(yt, p),
                      "latency": single_row_latency(lambda v, m=m: m.predict_proba(v[None]), xt[:200][:, cols])})
         print(name, rows[-1]["cv_cost"], rows[-1]["test_cost"], rows[-1]["roc_auc"], flush=True)
     served = "LightGBM, tuned (served)"
@@ -134,6 +134,8 @@ def main():
         "Tuned, missing values filled with the median": "impute",
     }
     ablation = [{"variant": "Full model (served)", "cv_cost": best_cost, "test_cost": rows[-1]["test_cost"], "roc_auc": rows[-1]["roc_auc"]}]
+    if params.get("scale_pos_weight") == 1:  # tuning already chose no weighting, so that row would repeat the first
+        del variants["Tuned, no cost weighting"]
     for name, spec in variants.items():
         if spec is None:
             ablation.append({"variant": name, "cv_cost": cost(y, best_oof, 0.5), "test_cost": cost(yt, test_p[served], 0.5), "roc_auc": rows[-1]["roc_auc"]})
@@ -162,7 +164,7 @@ def main():
         "data": {"name": "APS Failure at Scania Trucks", "real": True, "source": URL, "train_rows": len(y), "train_failures": int(y.sum()), "test_rows": len(yt), "test_failures": int(yt.sum()), "sensors": len(names), "missing_share": r(np.isnan(xr).mean())},
         "protocol": "tuning, features and threshold on 5-fold CV of the official training set; official test set scored once",
         "cost_rule": {"needless_check": FP, "missed_failure": FN}, "tuning": {"configs_tried": len(trials), "params": params, "cv_cost_range": [min(t[0] for t in trials), max(t[0] for t in trials)]},
-        "models": rows, "ablation": ablation, "roc": {k: roc_points(yt, v) for k, v in test_p.items() if k != "Always healthy"},
+        "models": rows, "ablation": ablation, "roc": {k: roc_points(yt, v) for k, v in test_p.items() if k != "No model, inspect all"},
         "global_shap": [{"feature": all_names[i], "label": label(all_names[i]), "mean_abs_shap": r(np.abs(shap[:, i]).mean())} for i in order[:15]],
         "limits": ["Sensor names are anonymised, so an explanation can name a histogram but not a part.", "One maker, one system, heavy use; other fleets need their own check.", "The app replays test records from this dataset; FleetGuard's own vehicles do not send these sensors."],
     })

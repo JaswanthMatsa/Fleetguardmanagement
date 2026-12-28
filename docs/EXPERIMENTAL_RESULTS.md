@@ -68,7 +68,7 @@ The true probabilities themselves score **0.780** AUC. That is the ceiling, beca
 
 **Explanations.** Mean absolute SHAP value on the test part, in log-odds. `engine_temp` has no effect in the simulation, so it acts as a negative control.
 
-| Input | Mean |SHAP| |
+| Input | Mean absolute SHAP |
 |---|---|
 | ear | 0.979 |
 | mar | 0.271 |
@@ -141,7 +141,7 @@ The true probabilities themselves score **0.780** AUC. That is the ceiling, beca
 
 **Strongest features by mean absolute SHAP value** (fitted on everyone, for description only)
 
-| Feature | Mean |SHAP| |
+| Feature | Mean absolute SHAP |
 |---|---|
 | frequency_p10 | 1.104 |
 | duration_p90 | 0.756 |
@@ -160,7 +160,50 @@ The true probabilities themselves score **0.780** AUC. That is the ceiling, beca
 
 ## Study C: air pressure system failure
 
-**Not run yet.** The code is complete and was tested on made-up data with the same layout, but the dataset could not be downloaded where this report was made. Run `python ml/experiments/maintenance_aps.py` on a machine that can reach `archive.ics.uci.edu`, then `python ml/experiments/report.py`. No Scania result is claimed until then.
+**Data.** APS Failure at Scania Trucks (UCI repository, id 421, <https://archive.ics.uci.edu/static/public/421/aps+failure+at+scania+trucks.zip>). 60,000 training trucks with 1,000 failures and 16,000 test trucks with 375 failures. 170 anonymised sensor values, 8.3% of them missing.
+
+**Method.** Tuning, features and threshold on 5-fold CV of the official training set; official test set scored once. 12 settings were tried, and cross-validated cost ranged from 33,760 to 41,830. Added features: the number of silent sensors, and the total, average position, spread and top share of each of the seven histograms. Cost follows Scania's rule: 10 for a needless check, 500 for a missed failure.
+
+| Model | ROC AUC | 95% interval | PR AUC | Precision | Recall | F1 | MCC | Brier | TN / FP / FN / TP | Test cost | Cost 95% | Extra cost against served, 95% | p50 / p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| No model, inspect all | 0.500 | n/a | 0.023 | 0.023 | 1.000 | 0.046 | 0.000 | 0.023 | 0 / 15625 / 0 / 375 | 156,250 | 155,880 to 156,620 | 144,258 to 150,250 | 0.01 / 0.01 |
+| Logistic regression | 0.990 | 0.984 to 0.994 | 0.826 | 0.393 | 0.957 | 0.557 | 0.601 | 0.028 | 15071 / 554 / 16 / 359 | 13,540 | 9,627 to 17,360 | 1,069 to 8,393 | 68.89 / 76.74 |
+| Random forest | 0.994 | 0.991 to 0.997 | 0.893 | 0.363 | 0.981 | 0.530 | 0.584 | 0.007 | 14979 / 646 / 7 / 368 | 9,960 | 7,450 to 12,721 | -2,222 to 4,460 | 104.60 / 118.26 |
+| LightGBM, default | 0.996 | 0.992 to 0.998 | 0.927 | 0.402 | 0.987 | 0.571 | 0.618 | 0.005 | 15074 / 551 / 5 / 370 | 8,010 | 5,960 to 10,542 | -3,210 to 1,650 | 0.62 / 0.81 |
+| LightGBM, tuned (served) | 0.996 | 0.994 to 0.998 | 0.933 | 0.459 | 0.976 | 0.625 | 0.659 | 0.005 | 15194 / 431 / 9 / 366 | 8,810 | 6,080 to 11,920 | n/a | 1.01 / 1.12 |
+
+The served model costs 8,810 on the test set. It is reliably cheaper than: No model, inspect all, Logistic regression. The difference is not settled against: Random forest, LightGBM, default.
+
+**Ablation**
+
+| Variant | Cross-validated cost | Test cost | ROC AUC |
+|---|---|---|---|
+| Full model (served) | 33,760 | 8,810 | 0.9964 |
+| Tuned, raw sensors only | 36,430 | 7,940 | 0.9958 |
+| Tuned, 20 strongest features | 42,630 | 12,130 | 0.9937 |
+| Tuned, 0.5 threshold instead of cost threshold | 121,160 | 39,140 | 0.9964 |
+| Tuned, missing values filled with the median | 34,760 | 8,880 | 0.9962 |
+
+**Strongest features by mean absolute SHAP value**
+
+| Feature | Meaning | Mean absolute SHAP |
+|---|---|---|
+| aa_000 | Counter AA | 0.452 |
+| bs_000 | Counter BS | 0.296 |
+| bk_000 | Counter BK | 0.290 |
+| cb_000 | Counter CB | 0.272 |
+| ay_006 | Histogram AY, bin 7 | 0.246 |
+| cs_top_share | Histogram CS: share in fullest bin | 0.233 |
+| ck_000 | Counter CK | 0.228 |
+| ci_000 | Counter CI | 0.191 |
+| az_006 | Histogram AZ, bin 7 | 0.186 |
+| az_spread | Histogram AZ: spread | 0.172 |
+
+**Limits**
+
+- Sensor names are anonymised, so an explanation can name a histogram but not a part.
+- One maker, one system, heavy use; other fleets need their own check.
+- The app replays test records from this dataset; FleetGuard's own vehicles do not send these sensors.
 
 ## Study D: retrieval
 
