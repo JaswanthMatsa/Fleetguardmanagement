@@ -13,7 +13,7 @@ const check = (n, ok) => { if (!ok) failed++; console.log(ok ? 'PASS ' : 'FAIL '
   await page.fill('input[type=email]', 'admin@fleetguard.ai');
   await page.fill('input[type=password]', 'admin123');
   await page.click('button[type=submit]');
-  await page.waitForSelector('h1:text-is("Overview")');
+  await page.waitForURL((u) => !u.pathname.includes('login'));
   const admin = await page.evaluate(() => localStorage.getItem('token'));
 
   // Incidents: assign, resolve, archive

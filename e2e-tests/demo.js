@@ -15,7 +15,7 @@ const PLATE = process.env.PLATE || 'TS-09-UB-7346';
   await page.goto(`${URL}/login`);
   await page.click('button:text-is("Admin")');
   await page.click('button[type=submit]');
-  await page.waitForSelector('h1:text-is("Overview")');
+  await page.waitForURL((u) => !u.pathname.includes('login'));
   await page.waitForTimeout(3000);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fleet.png` });
   await page.goto(`${URL}/tracking?v=${PLATE}`);
