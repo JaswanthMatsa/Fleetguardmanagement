@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { SOCKET_URL } from './backend';
 import { signOut } from '../services/api';
 
 export interface Telemetry {
@@ -56,6 +57,7 @@ export interface Headroom {
 export interface Factor {
   factor: string;
   impact: number;
+  feature?: string;
 }
 
 export interface Band { heartRate: number | null; usual: number | null; still: boolean; worn: boolean; battery: number | null; simulated: boolean; agrees: boolean; buzz: 'short' | 'long' | null }
@@ -72,7 +74,7 @@ export interface Safety {
   vehicleId: string;
   cognitiveHeadroom: Headroom;
   recoveryState: { requiredRecoveryWindowSec: number; observedAttentiveSec: number; isRecovered: boolean; activeStage: number };
-  mlRisk: { riskScorePct: number; riskLevel: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL'; featureContributions: Factor[] };
+  mlRisk: { source?: 'model' | 'formula'; baseValue?: number | null; riskScorePct: number; riskLevel: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL'; featureContributions: Factor[] };
 }
 
 interface State {
@@ -102,7 +104,7 @@ const update = (patch: Partial<State>) => {
 };
 
 const connect = () => {
-  socket = io(import.meta.env.VITE_BACKEND_URL || window.location.origin, {
+  socket = io(SOCKET_URL, {
     auth: (cb) => cb({ token: localStorage.getItem('token') }),
     transports: ['websocket', 'polling']
   });

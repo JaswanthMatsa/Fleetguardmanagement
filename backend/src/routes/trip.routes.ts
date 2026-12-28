@@ -1,13 +1,11 @@
 import { Router, Request, Response } from 'express';
 import { requireRole, staffOnly, STAFF } from '../middleware/rbac.middleware';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { sendTripReport } from '../services/report.service';
 import { OSRMService } from '../services/osrm.service';
 import { AuthRequest } from '../middleware/auth.middleware';
 
 const router = Router();
-const prisma = new PrismaClient();
-
 // Drivers only ever see their own trips.
 const tripScope = (req: AuthRequest) => (req.user?.role === 'DRIVER' ? { driver: { userId: req.user.id } } : {});
 const tripReaders = requireRole(...STAFF, 'DRIVER');

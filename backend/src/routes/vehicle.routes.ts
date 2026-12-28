@@ -1,11 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { adminOnly, staffOnly, staffOrMaintenance } from '../middleware/rbac.middleware';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { TelemetrySimulator } from '../services/telemetry.simulator';
 
 const router = Router();
-const prisma = new PrismaClient();
-
 // GET /api/vehicles
 router.get('/', staffOrMaintenance, async (req: Request, res: Response) => {
   try {

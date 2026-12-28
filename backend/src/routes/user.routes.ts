@@ -2,12 +2,11 @@ import crypto from 'crypto';
 import { Router, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { AuthRequest, revokeSessions } from '../middleware/auth.middleware';
 import { adminOnly, staffOnly } from '../middleware/rbac.middleware';
 
 const router = Router();
-const prisma = new PrismaClient();
 const schema = z.object({ name: z.string().trim().min(1).max(80), email: z.string().trim().toLowerCase().email(), role: z.enum(['ADMIN', 'FLEET_MANAGER', 'MAINTENANCE_MANAGER']) });
 const tempPassword = () => crypto.randomBytes(6).toString('base64url');
 

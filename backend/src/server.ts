@@ -5,6 +5,7 @@ import { setupSocketIO } from './socket/telemetry.socket';
 import { GeofenceService } from './services/geofence.service';
 import { TelemetrySimulator } from './services/telemetry.simulator';
 import { MqttIngestService } from './services/mqtt-ingest.service';
+import { startRetention } from './services/retention.service';
 import { AlertDispatchService } from './services/alert-dispatch.service';
 
 const app = createApp();
@@ -18,6 +19,13 @@ server.listen(ENV.PORT, '0.0.0.0', async () => {
   await GeofenceService.refresh();
   await TelemetrySimulator.start();
   MqttIngestService.start();
+  startRetention();
+});
+
+// Render and Docker send SIGTERM before replacing the instance: finish open requests, then leave.
+process.on('SIGTERM', () => {
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref();
 });
 
 export { app, server };

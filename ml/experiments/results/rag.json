@@ -1,0 +1,245 @@
+{
+ "experiment": "rag",
+ "seed": 42,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "scikit-learn": "1.10.0",
+  "lightgbm": "4.7.0"
+ },
+ "data": {
+  "documents": 18,
+  "chunks": 60,
+  "questions_dev": 29,
+  "questions_test": 29,
+  "unanswerable_dev": 8,
+  "unanswerable_test": 8,
+  "note": "Written by hand in a manager's or driver's words, without copying the documents. The same project wrote the documents, so scores are optimistic compared with outside users. Even positions tune, odd positions test."
+ },
+ "methods": [
+  {
+   "method": "BM25 only",
+   "recall_at_1": 0.586,
+   "recall_at_3": 0.793,
+   "recall_at_5": 0.931,
+   "mrr_at_10": 0.718,
+   "recall_at_5_95ci": [
+    0.8276,
+    1.0
+   ],
+   "mrr_at_10_95ci": [
+    0.5816,
+    0.8477
+   ]
+  },
+  {
+   "method": "LSA vectors only",
+   "recall_at_1": 0.517,
+   "recall_at_3": 0.862,
+   "recall_at_5": 0.931,
+   "mrr_at_10": 0.699,
+   "recall_at_5_95ci": [
+    0.8276,
+    1.0
+   ],
+   "mrr_at_10_95ci": [
+    0.5793,
+    0.8161
+   ]
+  },
+  {
+   "method": "Hybrid, words only",
+   "recall_at_1": 0.517,
+   "recall_at_3": 0.862,
+   "recall_at_5": 0.897,
+   "mrr_at_10": 0.687,
+   "recall_at_5_95ci": [
+    0.7586,
+    1.0
+   ],
+   "mrr_at_10_95ci": [
+    0.5603,
+    0.8104
+   ]
+  },
+  {
+   "method": "Hybrid (served)",
+   "recall_at_1": 0.552,
+   "recall_at_3": 0.862,
+   "recall_at_5": 0.897,
+   "mrr_at_10": 0.712,
+   "recall_at_5_95ci": [
+    0.7586,
+    1.0
+   ],
+   "mrr_at_10_95ci": [
+    0.5877,
+    0.8352
+   ]
+  }
+ ],
+ "chunking": [
+  {
+   "chunking": "one section each (served)",
+   "chunks": 60,
+   "recall_at_1": 0.552,
+   "recall_at_3": 0.862,
+   "recall_at_5": 0.897,
+   "mrr_at_10": 0.712,
+   "recall_at_5_95ci": [
+    0.7586,
+    1.0
+   ],
+   "mrr_at_10_95ci": [
+    0.5877,
+    0.8352
+   ]
+  },
+  {
+   "chunking": "40-word windows, 10 overlap",
+   "chunks": 101,
+   "recall_at_1": 0.448,
+   "recall_at_3": 0.724,
+   "recall_at_5": 0.793,
+   "mrr_at_10": 0.623,
+   "recall_at_5_95ci": [
+    0.6552,
+    0.931
+   ],
+   "mrr_at_10_95ci": [
+    0.4925,
+    0.7583
+   ]
+  },
+  {
+   "chunking": "80-word windows, 20 overlap",
+   "chunks": 55,
+   "recall_at_1": 0.586,
+   "recall_at_3": 0.862,
+   "recall_at_5": 0.862,
+   "mrr_at_10": 0.721,
+   "recall_at_5_95ci": [
+    0.7241,
+    0.9655
+   ],
+   "mrr_at_10_95ci": [
+    0.6002,
+    0.8391
+   ]
+  },
+  {
+   "chunking": "160-word windows, 40 overlap",
+   "chunks": 28,
+   "recall_at_1": 0.552,
+   "recall_at_3": 0.793,
+   "recall_at_5": 1.0,
+   "mrr_at_10": 0.707,
+   "recall_at_5_95ci": [
+    1.0,
+    1.0
+   ],
+   "mrr_at_10_95ci": [
+    0.5782,
+    0.8259
+   ]
+  }
+ ],
+ "lsa_dimensions_dev": [
+  {
+   "dimensions": 8,
+   "recall_at_1": 0.31,
+   "recall_at_3": 0.621,
+   "recall_at_5": 0.759,
+   "mrr_at_10": 0.482
+  },
+  {
+   "dimensions": 16,
+   "recall_at_1": 0.586,
+   "recall_at_3": 0.931,
+   "recall_at_5": 0.931,
+   "mrr_at_10": 0.744
+  },
+  {
+   "dimensions": 32,
+   "recall_at_1": 0.69,
+   "recall_at_3": 0.862,
+   "recall_at_5": 0.966,
+   "mrr_at_10": 0.799
+  },
+  {
+   "dimensions": 48,
+   "recall_at_1": 0.793,
+   "recall_at_3": 0.931,
+   "recall_at_5": 0.931,
+   "mrr_at_10": 0.871
+  },
+  {
+   "dimensions": 64,
+   "recall_at_1": 0.759,
+   "recall_at_3": 0.931,
+   "recall_at_5": 0.966,
+   "mrr_at_10": 0.838
+  }
+ ],
+ "refusal": {
+  "best_on_dev": 0.25,
+  "served": 0.35,
+  "answered_when_it_should": 0.759,
+  "refused_when_it_should": 1.0
+ },
+ "latency": {
+  "p50_ms": 0.319,
+  "p95_ms": 0.399
+ },
+ "backend": "faiss IndexFlatIP",
+ "misses": [
+  {
+   "question": "How do I track down where the brakes are losing air?",
+   "wanted": [
+    "MAN-01#finding-an-air-leak"
+   ],
+   "got": [
+    "INC-03#what-happened",
+    "MAN-05#loss-of-power",
+    "MAN-01#how-the-air-system-works"
+   ]
+  },
+  {
+   "question": "What does a driver do when a tyre bursts at speed?",
+   "wanted": [
+    "MAN-04#blowout-on-the-road"
+   ],
+   "got": [
+    "MAN-06#steering-play-and-vibration",
+    "MAN-05#sudden-rise-in-fuel-use",
+    "MAN-04#pressure-checks"
+   ]
+  },
+  {
+   "question": "How often should the oil be changed?",
+   "wanted": [
+    "MAN-07#service-intervals"
+   ],
+   "got": [
+    "MAN-03#hard-starting-in-the-morning",
+    "MAN-05#diesel-particulate-filter-regeneration",
+    "SOP-02#recovery-and-handover"
+   ]
+  },
+  {
+   "question": "Can the wristband trigger an alarm by itself?",
+   "wanted": [
+    "POL-03#wrist-band"
+   ],
+   "got": [
+    "INC-02#cause-and-lessons",
+    "MAN-04#blowout-on-the-road",
+    "SOP-01#closing-the-incident"
+   ]
+  }
+ ],
+ "limits": [
+  "Small corpus and question set, both written by this project.",
+  "Only retrieval is scored. No LLM key was available, so the wording of LLM answers has not been evaluated."
+ ]
+}

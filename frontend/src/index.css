@@ -1,61 +1,75 @@
 @import "tailwindcss";
 
-/* Morning haze for the desk, dusk for the road. Red, amber and green only ever mean state. */
+/* Warm paper, soft slate ink, clay accents. Sage, amber and terracotta only ever mean state. */
 @theme {
-  --font-sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
-  --font-display: 'Anek Latin Variable', 'IBM Plex Sans Variable', sans-serif;
-  --color-base: #f2f4f6;
-  --color-surface: #ffffff;
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Figtree Variable', sans-serif;
+  --color-base: #faf5ec;
+  --color-surface: #fffdf9;
   --color-raised: #ffffff;
-  --color-line: rgb(18 41 58 / 0.11);
-  --color-ink: #12293a;
-  --color-ink-2: #3a5161;
-  --color-muted: #586c7a;
-  --color-faint: #8696a1;
-  --color-accent: #0b5b80;
-  --color-on-accent: #ffffff;
-  --color-marigold: #f0a11c;
-  --color-good: #0f7a55;
-  --color-warn: #a35f00;
-  --color-bad: #c92f27;
-  --shadow-card: 0 1px 2px rgb(18 41 58 / 0.05), 0 8px 24px -12px rgb(18 41 58 / 0.16);
+  --color-sand: #f1e9db;
+  --color-line: rgb(84 70 52 / 0.14);
+  --color-ink: #35414a;
+  --color-ink-2: #54616b;
+  --color-muted: #626d76;
+  --color-faint: #97a0a6;
+  --color-accent: #3d4f5a;
+  --color-on-accent: #fffdf9;
+  --color-marigold: #dfa032;
+  --color-good: #4a6b45;
+  --color-warn: #8c5a0a;
+  --color-bad: #ad4527;
+  --color-sage: #a9bd9b;
+  --color-clay: #d98b6c;
+  /* Charts. Checked for colour-blind separation on the card surface. */
+  --color-c1: #b8502f;
+  --color-c2: #007ea0;
+  --color-c3: #b07a0e;
+  --color-c4: #7b52ab;
+  --shadow-card: 0 1px 2px rgb(84 70 52 / 0.06), 0 14px 32px -20px rgb(84 70 52 / 0.28);
+  --shadow-lift: 0 2px 4px rgb(84 70 52 / 0.07), 0 26px 44px -22px rgb(84 70 52 / 0.38);
 }
 
-/* Anything on the road itself: sidebar, sign-in, spotlight and the driver's screen. */
+/* Only the screens a driver uses at night stay dim, because a bright cab screen dazzles. */
 @layer components {
-.dusk {
-  color-scheme: dark;
-  --color-base: #0b1f2e;
-  --color-surface: #0f2a3d;
-  --color-raised: #1c3d53;
-  --color-line: rgb(255 255 255 / 0.14);
-  --color-ink: #f6f3ec;
-  --color-ink-2: #d2dbe0;
-  --color-muted: #a9b9c3;
-  --color-faint: #7f94a1;
-  --color-accent: #f7b23b;
-  --color-on-accent: #12293a;
-  --color-good: #4fd6a0;
-  --color-warn: #ffb938;
-  --color-bad: #ff6b5e;
-  color: var(--color-ink);
-}
+  .dusk {
+    color-scheme: dark;
+    --color-base: #2b2622;
+    --color-surface: #37302b;
+    --color-raised: #463d36;
+    --color-sand: #463d36;
+    --color-line: rgb(255 246 232 / 0.16);
+    --color-ink: #fbf4e8;
+    --color-ink-2: #e4d9ca;
+    --color-muted: #c4b7a6;
+    --color-faint: #9d9081;
+    --color-accent: #e9b565;
+    --color-on-accent: #2b2622;
+    --color-good: #a9c79b;
+    --color-warn: #ecb557;
+    --color-bad: #f0906e;
+    color: var(--color-ink);
+  }
 }
 
 @layer base {
   :root { color-scheme: light; accent-color: var(--color-accent); }
-  body { background: var(--color-base); color: var(--color-ink); font-family: var(--font-sans); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
-  h1, h2, .display { font-family: var(--font-display); font-variation-settings: "wdth" 108; }
+  body { background: var(--color-base); color: var(--color-ink); font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.015em; text-wrap: balance; }
   button, select, summary, input[type='range'] { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 }
 
-/* A lone stat is a card; inside a strip the strip draws the frame. */
-:not(.stats) > .stat { border-radius: 1rem; box-shadow: var(--shadow-card); }
+/* Cards rise a little under the pointer. Only where a click does something. */
+.lift { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s; }
+.lift:hover, .lift:focus-visible { transform: translateY(-4px); box-shadow: var(--shadow-lift); }
+
+.skeleton { border-radius: 0.75rem; background: linear-gradient(100deg, var(--color-sand) 40%, #faf5ec 50%, var(--color-sand) 60%) 0 0 / 200% 100%; animation: sheen 1.6s linear infinite; }
+@keyframes sheen { to { background-position: -200% 0; } }
 
 /* Leaflet, calmed so the route carries the colour */
-.leaflet-container { background: #e3e9ec !important; font-family: var(--font-sans) !important; isolation: isolate; }
-.leaflet-tile-pane { filter: saturate(0.35) brightness(1.03) contrast(0.94); }
+.leaflet-container { background: #ece5d8 !important; font-family: var(--font-sans) !important; isolation: isolate; }
+.leaflet-tile-pane { filter: sepia(0.28) saturate(0.45) brightness(1.04) contrast(0.92); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition-duration: 0.01ms !important; }

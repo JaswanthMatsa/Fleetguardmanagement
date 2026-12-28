@@ -1,11 +1,9 @@
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { z } from 'zod';
 import { GeofenceService } from '../services/geofence.service';
 
 const router = Router();
-const prisma = new PrismaClient();
-
 const zoneSchema = z.object({
   name: z.string().trim().min(1).max(60),
   polygon: z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])).min(3).max(100)

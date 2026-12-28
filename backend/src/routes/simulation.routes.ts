@@ -1,15 +1,13 @@
 import { BandService } from '../services/band.service';
 import { Router, Request, Response } from 'express';
-import axios from 'axios';
-import { PrismaClient } from '@prisma/client';
+import { MlClient } from '../services/ml.client';
+import { prisma } from '../lib/prisma';
 import { SafetyStateEngine } from '../services/safety-state.engine';
 import { RecoveryEngine } from '../services/recovery.engine';
 import { TelemetrySimulator } from '../services/telemetry.simulator';
 import { WorkloadGateService } from '../services/workload-gate.service';
 
 const router = Router();
-const prisma = new PrismaClient();
-const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://localhost:5001';
 
 // Pre-built scenario presets
 const PRESET_SCENARIOS = [
@@ -349,71 +347,13 @@ router.post('/run', async (req: Request, res: Response) => {
     // 2. Evaluate Dynamic Recovery Window (T_rec)
     const tRec = RecoveryEngine.calculateRecoveryWindow(numSession, 2);
 
-    // 3. Query FastAPI ML Microservice (Port 5001) with calibrated fallback
-    let riskScore = 0.12;
-    let riskLevel = 'LOW';
-    let recommendedAction = 'Nominal Driving Parameters • Safe Fleet Operation';
-    let featureContributions: { factor: string; impact: number; status: string }[] = [];
-    let mlSource: 'fastapi_ml' | 'heuristic_fallback' = 'heuristic_fallback';
-
-    try {
-      const mlResp = await axios.post(
-        `${ML_SERVICE_URL}/predict`,
-        {
-          speed: numSpeed,
-          ear: numEar,
-          mar: numMar,
-          steer_rate: numSteer,
-          lat_accel: numLat,
-          session_hours: numSession,
-          engine_temp: 90.0,
-          hour_of_day: new Date().getHours(),
-          cumulative_strain: 2
-        },
-        { timeout: 1000 }
-      );
-      if (mlResp.data && mlResp.data.risk_probability !== undefined) {
-        riskScore = Number(mlResp.data.risk_probability);
-        riskLevel = String(mlResp.data.risk_level || 'LOW');
-        recommendedAction = String(mlResp.data.recommended_action || recommendedAction);
-        featureContributions = Array.isArray(mlResp.data.feature_contributions)
-          ? mlResp.data.feature_contributions
-          : [];
-        // The service answers with its formula until ml/src/train.py has been run.
-        mlSource = mlResp.data.source === 'model' ? 'fastapi_ml' : 'heuristic_fallback';
-      }
-    } catch {
-      const fatigue = Math.min(1.0, Math.max(0.0, (0.26 - numEar) / 0.14));
-      const yawn = Math.min(1.0, Math.max(0.0, (numMar - 0.35) / 0.30));
-      const spd = Math.min(1.0, Math.max(0.0, numSpeed / 120.0));
-      const maneuver = Math.min(1.0, (Math.abs(numSteer) / 35.0) * 0.6 + (Math.abs(numLat) / 0.45) * 0.4);
-      const dur = Math.min(1.0, Math.max(0.0, numSession / 10.0));
-      const coupling = 0.14 * fatigue * spd;
-
-      riskScore = Math.min(
-        0.99,
-        Math.max(0.02, 0.48 * fatigue + 0.14 * yawn + 0.10 * spd + 0.14 * maneuver + 0.09 * dur + coupling)
-      );
-
-      if (riskScore >= 0.75) {
-        riskLevel = 'CRITICAL';
-        recommendedAction = 'Immediate Level 3 Emergency Intervention & Automated Rest Stop Route Lock';
-      } else if (riskScore >= 0.50) {
-        riskLevel = 'HIGH';
-        recommendedAction = 'Level 2 Warning Alert & Dispatch Safety Notification to Operations';
-      } else if (riskScore >= 0.25) {
-        riskLevel = 'MODERATE';
-        recommendedAction = 'Level 1 Advisory HUD Visual Cue & Continuous Monitoring';
-      }
-
-      featureContributions = [
-        { factor: 'Driver Fatigue (EAR)', impact: Math.round(fatigue * 0.55 * 1000) / 1000, status: fatigue > 0.2 ? 'ELEVATED' : 'NORMAL' },
-        { factor: 'Highway Cruising Speed', impact: Math.round(spd * 0.22 * 1000) / 1000, status: numSpeed > 85 ? 'ELEVATED' : 'NORMAL' },
-        { factor: 'Kinematic Maneuvering', impact: Math.round(maneuver * 0.32 * 1000) / 1000, status: maneuver > 0.35 ? 'ELEVATED' : 'NORMAL' },
-        { factor: 'Yawning / Ocular Strain', impact: Math.round(yawn * 0.22 * 1000) / 1000, status: yawn > 0.25 ? 'ELEVATED' : 'NORMAL' },
-        { factor: 'Cumulative Shift Duration', impact: Math.round(dur * 0.18 * 1000) / 1000, status: numSession > 6 ? 'ELEVATED' : 'NORMAL' }
-      ].sort((a, b) => b.impact - a.impact);
-    }
+    // 3. Score with the ML service, or with the same formula here if it is offline
+    const scored = await MlClient.score({
+      speed: numSpeed, ear: numEar, mar: numMar, steer_rate: Math.abs(numSteer), lat_accel: Math.abs(numLat), session_hours: numSession,
+      engine_temp: 90.0, hour_of_day: new Date().getHours(), cumulative_strain: 2
+    });
+    const { riskProbability: riskScore, riskLevel, recommendedAction, featureContributions } = scored;
+    const mlSource = scored.source === 'model' ? 'fastapi_ml' : 'heuristic_fallback';
 
     // Save simulation record
     const simRecord = await prisma.scenarioSimulation.create({

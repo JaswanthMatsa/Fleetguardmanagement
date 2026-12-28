@@ -1,6 +1,6 @@
 import axios from 'axios';
-import { PrismaClient } from '@prisma/client';
-import { emitTelemetryUpdate, emitSafetyAlert, LiveTelemetryPayload } from '../socket/telemetry.socket';
+import { prisma } from '../lib/prisma';
+import { getIO, emitTelemetryUpdate, emitSafetyAlert, LiveTelemetryPayload } from '../socket/telemetry.socket';
 import { OSRMService, PRESET_CORRIDORS, getHaversineDistanceMeters } from './osrm.service';
 import { FullSafetyAssessment, InterventionEngine } from './intervention.engine';
 import { SafetyMemoryService } from './safety-memory.service';
@@ -12,8 +12,6 @@ import { MacroFatigueService } from './macro-fatigue.service';
 import { ENV } from '../config/env';
 import { GeofenceService } from './geofence.service';
 import { AlertDispatchService } from './alert-dispatch.service';
-
-const prisma = new PrismaClient();
 
 export interface SimulatedVehicleState {
   vehicleId: string;
@@ -240,6 +238,7 @@ export class TelemetrySimulator {
   }
 
   private static tick() {
+    if (ENV.SIM_PAUSE_WHEN_IDLE && !getIO()?.engine.clientsCount) return;
     this.tickCount++;
     if (this.tickCount % 5 === 0) {
       this.refreshLiveAdasCache().catch(() => {});
@@ -414,7 +413,7 @@ export class TelemetrySimulator {
       };
 
       // Broadcast 10Hz telemetry
-      emitTelemetryUpdate(payload);
+      if (this.tickCount % ENV.BROADCAST_EVERY === 0) emitTelemetryUpdate(payload);
       if (this.tickCount % 5 === 0) GeofenceService.check(state, [payload.latitude, payload.longitude]);
 
       // Periodic Closed-Loop Safety Assessment (every 500ms = 5 ticks; ONLY when actively RUNNING and not paused)

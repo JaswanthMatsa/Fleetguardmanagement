@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Moon, RotateCcw, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import api, { errorText } from '../services/api';
+import { API_URL } from '../lib/backend';
 import type { Blinks } from '../lib/live';
 import { chime, unlock } from '../lib/chime';
 import type { Tone } from '../lib/format';
@@ -52,7 +53,7 @@ export const AdasCameraFeed = ({ driving, blinks, driverId, notify }: { driving:
     <Card title="Cab camera" aside={on ? <Badge tone={s.face_detected ? tone : 'mute'}>{s.face_detected ? text : 'No face'}</Badge> : <Badge>{online ? 'Off' : 'Offline'}</Badge>}>
       <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-base">
         {on ? (
-          <img key={streamKey} src={`/api/adas/stream?k=${streamKey}&token=${encodeURIComponent(localStorage.getItem('token') ?? '')}`} alt="Driver in the cab" className="h-full w-full object-cover" onError={() => setTimeout(() => setStreamKey((k) => k + 1), 2000)} />
+          <img key={streamKey} src={`${API_URL}/adas/stream?k=${streamKey}&token=${encodeURIComponent(localStorage.getItem('token') ?? '')}`} alt="Driver in the cab" className="h-full w-full object-cover" onError={() => setTimeout(() => setStreamKey((k) => k + 1), 2000)} />
         ) : <VideoOff className="size-8 text-faint" />}
       </div>
       <div className="mt-3 flex items-center gap-2">

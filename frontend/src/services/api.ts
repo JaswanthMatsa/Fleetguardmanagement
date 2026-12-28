@@ -1,6 +1,7 @@
 import axios from 'axios';
+import { API_URL } from '../lib/backend';
 
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api' });
+const api = axios.create({ baseURL: API_URL });
 
 export const signOut = () => {
   localStorage.removeItem('token');

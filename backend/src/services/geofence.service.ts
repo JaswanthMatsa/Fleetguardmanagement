@@ -1,8 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { emitSafetyAlert } from '../socket/telemetry.socket';
 import { getHaversineDistanceMeters } from './osrm.service';
-
-const prisma = new PrismaClient();
 
 export type Point = [number, number]; // [lat, lng]
 export interface Zone { id: string; name: string; polygon: Point[] }

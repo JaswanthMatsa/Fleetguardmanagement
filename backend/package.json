@@ -26,7 +26,8 @@
     "test:band": "ts-node src/test/band.test.ts",
     "test:codriver": "ts-node src/test/codriver.test.ts",
     "test:blinks": "ts-node src/test/blinks.test.ts",
-    "test:stops": "ts-node src/test/stops.test.ts"
+    "test:stops": "ts-node src/test/stops.test.ts",
+    "test:ai": "ts-node src/test/ai.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",
@@ -38,6 +39,7 @@
     "jsonwebtoken": "^9.0.2",
     "mqtt": "^5.18.1",
     "pdfkit": "^0.21.0",
+    "prisma": "^5.0.0",
     "socket.io": "^4.8.3",
     "unzipper": "^0.12.5",
     "zod": "^3.22.4"
@@ -51,7 +53,6 @@
     "@types/pdfkit": "^0.17.7",
     "@types/socket.io": "^3.0.1",
     "nodemon": "^3.0.3",
-    "prisma": "^5.0.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.3.3"
   }

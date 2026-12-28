@@ -1,5 +1,5 @@
 // Lets the app open when the signal drops. Live data, sign-in and the camera always go to the network.
-const CACHE = 'fleetguard-1';
+const CACHE = 'fleetguard-2';
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.add('/')).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

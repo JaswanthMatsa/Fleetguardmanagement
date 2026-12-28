@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Router, Request, Response } from 'express';
 import { adminOnly, requireRole, STAFF, staffOnly, staffOrMaintenance } from '../middleware/rbac.middleware';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import bcrypt from 'bcryptjs';
 import type { AuthRequest } from '../middleware/auth.middleware';
 import { fitnessSchema, judge } from '../services/fitness.service';
@@ -9,8 +9,6 @@ import { BlinkService } from '../services/blink.service';
 import { TelemetrySimulator } from '../services/telemetry.simulator';
 
 const router = Router();
-const prisma = new PrismaClient();
-
 // GET /api/drivers
 router.get('/', staffOrMaintenance, async (req: AuthRequest, res: Response) => {
   try {

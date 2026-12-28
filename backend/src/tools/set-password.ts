@@ -1,9 +1,8 @@
 /** Gives an account a new random password, shown once:  npm run set-password -- admin@fleetguard.ai */
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 
-const prisma = new PrismaClient();
 (async () => {
   const email = (process.argv[2] ?? '').toLowerCase().trim();
   const password = crypto.randomBytes(12).toString('base64url');

@@ -1,12 +1,10 @@
 import { Router, Request, Response } from 'express';
 import { sendSafetyReport } from '../services/report.service';
 import { STAFF, staffOnly } from '../middleware/rbac.middleware';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { emitSafetyAlert, SafetyAlertPayload } from '../socket/telemetry.socket';
 
 const router = Router();
-const prisma = new PrismaClient();
-
 // Handler function for fetching safety events
 const getSafetyEvents = async (req: Request, res: Response) => {
   try {
@@ -18,7 +16,9 @@ const getSafetyEvents = async (req: Request, res: Response) => {
     }
 
     if (stage !== undefined) {
-      where.stage = parseInt(stage as string, 10);
+      const n = parseInt(String(stage), 10);
+      if (Number.isNaN(n)) return res.status(400).json({ error: 'stage must be a number' });
+      where.stage = n;
     }
 
     const events = await prisma.driverSafetyEvent.findMany({
@@ -36,7 +36,7 @@ const getSafetyEvents = async (req: Request, res: Response) => {
         }
       },
       orderBy: { createdAt: 'desc' },
-      take: limit ? parseInt(limit as string, 10) : 50
+      take: Math.min(500, Math.max(1, parseInt(String(limit ?? 50), 10) || 50))
     });
 
     return res.status(200).json(events);

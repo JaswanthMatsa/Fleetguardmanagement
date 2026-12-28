@@ -1,11 +1,8 @@
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { InterventionEngine } from '../services/intervention.engine';
-import { TelemetrySimulator } from '../services/telemetry.simulator';
 
 const router = Router();
-const prisma = new PrismaClient();
-
 // GET /api/risk/latest
 router.get('/latest', async (req: Request, res: Response) => {
   try {
@@ -16,36 +13,11 @@ router.get('/latest', async (req: Request, res: Response) => {
     }
 
     const vehicles = await prisma.vehicle.findMany({
-      where: vehicleId ? { id: String(vehicleId) } : { status: 'ACTIVE' },
-      include: {
-        driver: { include: { user: { select: { name: true, email: true } } } },
-        trips: { where: { status: 'IN_PROGRESS' }, take: 1 }
-      }
+      where: vehicleId ? { OR: [{ id: String(vehicleId) }, { plateNumber: String(vehicleId) }] } : { status: 'ACTIVE' },
+      select: { id: true }
     });
-
-    const assessments = [];
-    for (const v of vehicles) {
-      const liveState = TelemetrySimulator.getVehicleState(v.id);
-      const ear = liveState ? liveState.simulatedEar : 0.30;
-      const mar = liveState ? liveState.simulatedMar : 0.14;
-      const steer = liveState ? liveState.steerRate : 2.0;
-      const lat = liveState ? liveState.latAccel : 0.05;
-      const speed = liveState ? liveState.speed : 75.0;
-
-      const assessment = await InterventionEngine.processSafetyCycle(
-        v.id,
-        v.driverId || undefined,
-        ear,
-        mar,
-        steer,
-        lat,
-        0,
-        speed
-      );
-      assessments.push(assessment);
-    }
-
-    return res.status(200).json(assessments);
+    // Reads what the live loop last decided. Running a cycle here would feed made-up frames into the forecast.
+    return res.status(200).json(vehicles.map((v) => InterventionEngine.latest(v.id)).filter(Boolean));
   } catch (error: any) {
     console.error('Fetch risk assessment error:', error);
     return res.status(500).json({ error: 'Failed to evaluate fleet risk' });

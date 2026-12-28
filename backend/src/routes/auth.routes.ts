@@ -1,20 +1,19 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { PrismaClient } from '@prisma/client';
+import { rateLimit } from '../lib/rate-limit';
+import { prisma } from '../lib/prisma';
 import { authenticateJwt, AuthRequest, signToken } from '../middleware/auth.middleware';
 import { adminOnly } from '../middleware/rbac.middleware';
 
 const ROLES = ['ADMIN', 'FLEET_MANAGER', 'MAINTENANCE_MANAGER', 'DRIVER'];
 
 const router = Router();
-const prisma = new PrismaClient();
-
 // POST /api/auth/login
-router.post('/login', async (req: Request, res: Response) => {
+router.post('/login', rateLimit(10, 60_000, (req) => `${req.ip}|${String(req.body?.email).toLowerCase()}`), async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 

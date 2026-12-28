@@ -5,18 +5,26 @@ import path from 'path';
 dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
-if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-  throw new Error('JWT_SECRET must be set in production');
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.startsWith('replace-with'))) {
+  throw new Error('JWT_SECRET must be set to a long random value in production');
 }
+
+// Hosting runs on UTC. "Night", "today" and report times must follow the fleet's own clock.
+process.env.TZ = process.env.FLEET_TIMEZONE || process.env.TZ || 'Asia/Kolkata';
+
+const origins = (process.env.FRONTEND_URL || 'http://localhost:5173').split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
+/** "https://*.fleetguard.pages.dev" allows Cloudflare preview builds. The star stands for one name, never a dot. */
+const toOrigin = (o: string) => (o.includes('*') ? new RegExp(`^${o.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[a-z0-9-]+')}$`) : o);
+const int = (v: string | undefined, fallback: number, min: number) => Math.max(min, parseInt(v ?? '', 10) || fallback);
 
 export const ENV = {
   PORT: process.env.PORT ? parseInt(process.env.PORT, 10) : 5000,
   NODE_ENV: process.env.NODE_ENV || 'development',
   DATABASE_URL: process.env.DATABASE_URL || 'file:./dev.db',
   JWT_SECRET: process.env.JWT_SECRET || 'fleetguard-super-secret-jwt-key-2026',
-  FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:5173',
   /** FRONTEND_URL may list several origins, comma separated. */
-  FRONTEND_ORIGINS: (process.env.FRONTEND_URL || 'http://localhost:5173').split(',').map((o) => o.trim()),
+  FRONTEND_ORIGINS: origins.map(toOrigin),
+  ML_SERVICE_URL: process.env.ML_SERVICE_URL || 'http://127.0.0.1:5001',
   ADAS_EDGE_TOKEN: process.env.ADAS_EDGE_TOKEN || '',
   MQTT_URL: process.env.MQTT_URL || '',
   MQTT_USERNAME: process.env.MQTT_USERNAME,
@@ -33,5 +41,11 @@ export const ENV = {
   OSRM_BASE_URL: process.env.OSRM_BASE_URL || 'https://router.project-osrm.org',
   /** Finds rest areas and fuel stations. Set to an empty value to use towns only. */
   OVERPASS_URL: process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter',
-  TELEMETRY_INTERVAL_MS: 100 // 10Hz
+  TELEMETRY_INTERVAL_MS: 100, // 10Hz
+  /** Send every Nth simulated reading to browsers. Safety checks keep their own pace. */
+  BROADCAST_EVERY: int(process.env.BROADCAST_EVERY, 1, 1),
+  /** Rest the simulation while no browser is connected, which saves a free instance's small CPU share. */
+  SIM_PAUSE_WHEN_IDLE: process.env.SIM_PAUSE_WHEN_IDLE === 'true',
+  /** Delete telemetry and forecast logs older than this. 0 keeps everything. */
+  RETENTION_DAYS: process.env.RETENTION_DAYS === undefined ? 0 : Math.max(0, parseInt(process.env.RETENTION_DAYS, 10) || 0)
 };

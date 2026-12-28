@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { Response } from 'express';
+import type { Diagnosis } from '../routes/ai.routes';
 
 type Doc = PDFKit.PDFDocument;
 const INK = '#0f172a', MUTED = '#64748b', LINE = '#cbd5e1';
@@ -90,5 +91,34 @@ export const sendTripReport = (res: Response, trip: any, speed: { avg: number | 
   table(doc, [['Started', 50], ['Finished', 50]], [[when(trip.startedAt), when(trip.completedAt)]]);
   heading(doc, 'Incidents');
   table(doc, EVENT_COLUMNS, trip.driverSafetyEvents.map((e: any) => eventRow({ ...e, vehicle: trip.vehicle, driver: trip.driver })));
+  doc.end();
+};
+
+export const sendDiagnosticReport = (res: Response, d: Diagnosis, advice: any) => {
+  const doc = begin(res, `diagnostics-${d.vehicle.plateNumber}.pdf`, `Diagnostic report: ${d.vehicle.plateNumber}`, `${d.vehicle.manufacturer} ${d.vehicle.model}, generated ${when(new Date())}`);
+  const para = (t: string) => doc.font('Helvetica').fontSize(10).fillColor(INK).text(t, M, undefined, { width: doc.page.width - 2 * M }).moveDown(0.4);
+  const r = d.readings, k = d.driverRisk, m = d.maintenance;
+  const signed = (v: number) => `${v >= 0 ? '+' : '-'}${Math.abs(v).toFixed(2)}`;
+  facts(doc, [
+    ['Speed', r ? `${Math.round(r.speed)} km/h` : '-'], ['Engine temperature', r ? `${Math.round(r.engineTemp)} °C` : '-'], ['Battery', r ? `${r.batteryVoltage.toFixed(1)} V` : '-'], ['Fuel', r ? `${Math.round(r.fuelLevel)} %` : '-'],
+    ['Driver risk score', k ? `${Math.round(k.riskScorePct)} / 100` : '-'], ['Driver risk level', k ? words(k.riskLevel) : '-'], ['Driver headroom', d.headroom ? `${Math.round(d.headroom.index * 100)} %` : '-'], ['Recorded health', `${d.vehicle.healthScore} %`]
+  ]);
+  heading(doc, 'What drives the driver risk score');
+  table(doc, [['Factor', 60], [k?.source === 'model' ? 'SHAP, log-odds' : 'Share of score', 25]], (k?.featureContributions ?? []).map((c) => [c.factor, signed(c.impact)]));
+  doc.moveDown(0.5);
+  para('The driver risk model was trained on simulated labels. Treat the score as an indicator, not as the chance of a crash.');
+  heading(doc, 'Air pressure system, failure prediction');
+  if (m.available) {
+    para(`${m.alarm ? 'Alarm: book a workshop check.' : 'No alarm.'} Model score ${m.failure_score.toPrecision(2)}, alarm at ${m.alarm_threshold.toPrecision(2)}. ${m.replay.note}`);
+    table(doc, [['Sensor feature', 60], ['SHAP, log-odds', 25]], m.contributions.map((c: any) => [c.label, signed(c.impact)]));
+  } else para(m.reason);
+  heading(doc, 'Advice');
+  const a = advice.answer;
+  [a.summary, a.root_cause, a.risk_alert].filter(Boolean).forEach(para);
+  a.actions.forEach((s: string) => para(`- ${s}`));
+  heading(doc, 'Sources');
+  table(doc, [['No.', 6], ['Source', 44], ['Where it comes from', 50]], advice.citations.map((c: any) => [String(c.n), `${c.title}: ${c.section}`, c.provenance]));
+  doc.moveDown(0.5);
+  para(`Advice written by ${advice.generator.mode === 'llm' ? `${advice.generator.model} (${advice.generator.provider})` : 'the built-in template'}, from the sources above.`);
   doc.end();
 };

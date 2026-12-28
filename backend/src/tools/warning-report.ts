@@ -3,10 +3,9 @@
  *   npm run report:warning -- KA-01-EQ-9821 "2026-12-26 10:00" "2026-12-26 10:20"
  * Run the session with the camera on and no Demo, so every eye closure is a real one. Reads only.
  */
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { HORIZON, warningStats } from './warning-stats';
 
-const prisma = new PrismaClient();
 (async () => {
   const [plate, a, b] = process.argv.slice(2);
   const from = new Date(a), to = new Date(b);

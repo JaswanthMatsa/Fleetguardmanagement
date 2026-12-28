@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { SafetyStateEngine, CognitiveStateResult } from './safety-state.engine';
 import { RecoveryEngine, RecoverySessionState } from './recovery.engine';
 import { SafetyMemoryService } from './safety-memory.service';
@@ -11,10 +10,9 @@ import { BandService, BandState } from './band.service';
 import { MacroFatigueService } from './macro-fatigue.service';
 import { FORECAST_INTERVENTION_POLICY } from '../config/forecast.policy';
 import { MACRO_FATIGUE_POLICY } from '../config/macro-fatigue.policy';
+import { MlClient, MlRisk } from './ml.client';
 import { getIO } from '../socket/telemetry.socket';
 
-const prisma = new PrismaClient();
-const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://localhost:5001';
 
 export interface FullSafetyAssessment {
   vehicleId: string;
@@ -24,17 +22,15 @@ export interface FullSafetyAssessment {
   band: BandState | null;
   coDriver: CoDriverState | null;
   blinks: BlinkState | null;
-  mlRisk: {
-    riskProbability: number;
-    riskScorePct: number;
-    riskLevel: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
-    recommendedAction: string;
-    featureContributions: { factor: string; impact: number; status: string }[];
-  };
+  mlRisk: MlRisk;
   timestamp: string;
 }
 
 export class InterventionEngine {
+  private static last = new Map<string, FullSafetyAssessment>();
+  /** What the live loop decided most recently. Reading it changes nothing. */
+  public static latest = (vehicleId: string) => this.last.get(vehicleId);
+
   /**
    * Evaluates complete closed-loop safety intervention pipeline:
    * Path A: Existing reactive safety threshold & startle-prevention modulation (infallible fallback)
@@ -187,73 +183,11 @@ export class InterventionEngine {
       timestampMs
     );
 
-    // 4. Compute ML Risk Score (with fast fallback)
-    let mlRisk = {
-      riskProbability: 0.12,
-      riskScorePct: 12.0,
-      riskLevel: 'LOW' as 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL',
-      recommendedAction: 'Nominal Driving Parameters • Safe Fleet Operation',
-      featureContributions: [
-        { factor: 'Driver Fatigue (EAR)', impact: 0.02, status: 'NORMAL' },
-        { factor: 'Cruising Speed', impact: 0.10, status: 'NORMAL' }
-      ]
-    };
-
-    try {
-      const mlResp = await axios.post(
-        `${ML_SERVICE_URL}/predict`,
-        {
-          speed,
-          ear,
-          mar,
-          steer_rate: steerRate,
-          lat_accel: latAccel,
-          session_hours: sessionHours,
-          engine_temp: 90.0,
-          hour_of_day: new Date().getHours(),
-          cumulative_strain: memory.cumulativeStrainCount
-        },
-        { timeout: 800 }
-      );
-
-      if (mlResp.data && mlResp.data.risk_probability !== undefined) {
-        mlRisk = {
-          riskProbability: mlResp.data.risk_probability,
-          riskScorePct: mlResp.data.risk_score_pct,
-          riskLevel: mlResp.data.risk_level,
-          recommendedAction: mlResp.data.recommended_action,
-          featureContributions: mlResp.data.feature_contributions || []
-        };
-      }
-    } catch {
-      // Heuristic ML calculation when ML service is starting up
-      const fatigueFactor = Math.max(0, (0.24 - ear) * 3.0);
-      const speedFactor = (speed / 100) * 0.2;
-      const maneuverFactor = (steerRate / 30) * 0.15 + (latAccel / 0.4) * 0.1;
-      const proba = Math.min(0.95, Math.max(0.05, 0.35 * fatigueFactor + 0.25 * speedFactor + 0.2 * maneuverFactor));
-
-      let level: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' = 'LOW';
-      if (proba >= 0.7) level = 'CRITICAL';
-      else if (proba >= 0.45) level = 'HIGH';
-      else if (proba >= 0.25) level = 'MODERATE';
-
-      mlRisk = {
-        riskProbability: Math.round(proba * 100) / 100,
-        riskScorePct: Math.round(proba * 1000) / 10,
-        riskLevel: level,
-        recommendedAction:
-          level === 'CRITICAL'
-            ? 'Level 3 Siren & Automated Rest Stop Guidance'
-            : level === 'HIGH'
-            ? 'Level 2 Warning Alert & Operations Notification'
-            : 'Nominal Driving Parameters',
-        featureContributions: [
-          { factor: 'Driver Fatigue (EAR)', impact: Math.round(fatigueFactor * 100) / 100, status: fatigueFactor > 0.15 ? 'ELEVATED' : 'NORMAL' },
-          { factor: 'Highway Cruising Speed', impact: Math.round(speedFactor * 100) / 100, status: speed > 85 ? 'ELEVATED' : 'NORMAL' },
-          { factor: 'Kinematic Maneuver Strain', impact: Math.round(maneuverFactor * 100) / 100, status: maneuverFactor > 0.1 ? 'ELEVATED' : 'NORMAL' }
-        ]
-      };
-    }
+    // 4. Risk score for the dashboard. It never waits: an alert must not depend on another service answering.
+    const mlRisk = MlClient.live(vehicleId, {
+      speed, ear, mar, steer_rate: Math.abs(steerRate), lat_accel: Math.abs(latAccel), session_hours: sessionHours,
+      engine_temp: 90.0, hour_of_day: new Date(timestampMs).getHours(), cumulative_strain: memory.cumulativeStrainCount
+    });
 
     const assessment: FullSafetyAssessment = {
       vehicleId,
@@ -266,6 +200,8 @@ export class InterventionEngine {
       mlRisk,
       timestamp: new Date().toISOString()
     };
+
+    this.last.set(vehicleId, assessment);
 
     // Asynchronously log significant forecast decisions to ForecastLog table
     if (

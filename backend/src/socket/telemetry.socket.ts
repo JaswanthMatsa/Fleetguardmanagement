@@ -1,13 +1,11 @@
 import { Server as HttpServer } from 'http';
 import { Server, Socket } from 'socket.io';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { ENV } from '../config/env';
 import { verifyToken } from '../middleware/auth.middleware';
 import { STAFF } from '../middleware/rbac.middleware';
 import { CoDriverService } from '../services/codriver.service';
 import { AlertDispatchService } from '../services/alert-dispatch.service';
-
-const prisma = new PrismaClient();
 
 let ioInstance: Server | null = null;
 

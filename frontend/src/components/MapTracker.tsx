@@ -13,7 +13,7 @@ const icon = (heading: number, warn?: boolean) =>
     className: '',
     iconSize: [32, 32],
     iconAnchor: [16, 16],
-    html: `<svg width="32" height="32" viewBox="0 0 32 32" style="transform:rotate(${heading}deg)"><circle cx="16" cy="16" r="15" fill="${warn ? '#d98200' : '#0b5b80'}" stroke="#ffffff" stroke-width="2"/><path d="M16 7l6 16-6-4-6 4z" fill="#ffffff"/></svg>`
+    html: `<svg width="32" height="32" viewBox="0 0 32 32" style="transform:rotate(${heading}deg)"><circle cx="16" cy="16" r="15" fill="${warn ? '#b07a0e' : '#3d4f5a'}" stroke="#ffffff" stroke-width="2"/><path d="M16 7l6 16-6-4-6 4z" fill="#ffffff"/></svg>`
   });
 const dot = (at: [number, number], color: string) => L.circleMarker(at, { radius: 6, fillColor: color, color: '#ffffff', weight: 2, fillOpacity: 1 });
 
@@ -42,19 +42,19 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, stop
     line.current?.remove();
     line.current = null;
     if (!route || route.length < 2) return;
-    line.current = L.featureGroup([L.polyline(route, { color: '#0b5b80', weight: 4, opacity: 0.8 }), dot(route[0], '#f1f5f9'), dot(route[route.length - 1], '#0f7a55')]).addTo(map.current);
+    line.current = L.featureGroup([L.polyline(route, { color: '#3d4f5a', weight: 4, opacity: 0.8 }), dot(route[0], '#fffdf9'), dot(route[route.length - 1], '#4a6b45')]).addTo(map.current);
   }, [route]);
 
   useEffect(() => {
     if (!map.current || !zones?.length) return;
-    const group = L.featureGroup(zones.map((z) => L.polygon(z.polygon, { color: '#d98200', weight: 2, fillOpacity: 0.12 }).bindTooltip(document.createTextNode(z.name) as unknown as HTMLElement))).addTo(map.current);
+    const group = L.featureGroup(zones.map((z) => L.polygon(z.polygon, { color: '#b07a0e', weight: 2, fillOpacity: 0.12 }).bindTooltip(document.createTextNode(z.name) as unknown as HTMLElement))).addTo(map.current);
     return () => { group.remove(); };
   }, [zones]);
 
   const [stopName, stopLat, stopLng] = [stop?.name, stop?.latitude, stop?.longitude];
   useEffect(() => {
     if (!map.current || stopLat === undefined || stopLng === undefined) return;
-    const pin = L.circleMarker([stopLat, stopLng], { radius: 9, fillColor: '#0f7a55', color: '#ffffff', weight: 3, fillOpacity: 1 }).bindTooltip(document.createTextNode(stopName || 'Safe stop') as unknown as HTMLElement, { permanent: true, direction: 'top', offset: [0, -8] }).addTo(map.current);
+    const pin = L.circleMarker([stopLat, stopLng], { radius: 9, fillColor: '#4a6b45', color: '#ffffff', weight: 3, fillOpacity: 1 }).bindTooltip(document.createTextNode(stopName || 'Safe stop') as unknown as HTMLElement, { permanent: true, direction: 'top', offset: [0, -8] }).addTo(map.current);
     return () => { pin.remove(); };
   }, [stopName, stopLat, stopLng]);
 
@@ -72,7 +72,7 @@ export const MapTracker = ({ latitude, longitude, heading = 0, route, warn, stop
   }, [drawing]);
   useEffect(() => {
     if (!map.current || !draft?.length) return;
-    const group = L.featureGroup([L.polygon(draft, { color: '#d98200', weight: 2, dashArray: '5 5', interactive: false }), ...draft.map((p) => dot(p, '#d98200'))]).addTo(map.current);
+    const group = L.featureGroup([L.polygon(draft, { color: '#b07a0e', weight: 2, dashArray: '5 5', interactive: false }), ...draft.map((p) => dot(p, '#b07a0e'))]).addTo(map.current);
     return () => { group.remove(); };
   }, [draft]);
 

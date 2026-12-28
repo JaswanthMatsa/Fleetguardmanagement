@@ -50,8 +50,9 @@ async function main() {
       'Seed refused because this database already contains app data. Use a fresh local database, or set ALLOW_DEMO_RESET=true only when you intend to delete the seed-managed records.'
     );
   }
-  if (!databaseUrl.startsWith('file:') && process.env.ALLOW_DEMO_RESET !== 'true') {
-    throw new Error('Demo seed is restricted to a local SQLite database. Set ALLOW_DEMO_RESET=true only for an explicitly disposable database.');
+  // SEED_DEMO=true fills an empty hosted database. It can never delete anything: the check above already stopped a full one.
+  if (!databaseUrl.startsWith('file:') && process.env.ALLOW_DEMO_RESET !== 'true' && process.env.SEED_DEMO !== 'true') {
+    throw new Error('Demo seed is restricted to a local SQLite database. Set SEED_DEMO=true to fill an empty hosted database.');
   }
 
   // Clean existing tables
@@ -63,9 +64,9 @@ async function main() {
   await prisma.user.deleteMany();
 
   const saltRounds = 10;
-  const adminPassword = await bcrypt.hash('admin123', saltRounds);
-  const managerPassword = await bcrypt.hash('manager123', saltRounds);
-  const driverPassword = await bcrypt.hash('driver123', saltRounds);
+  // On a public server set SEED_PASSWORD, so that the well-known demo passwords do not work there.
+  const password = (known: string) => bcrypt.hash(process.env.SEED_PASSWORD || known, saltRounds);
+  const [adminPassword, managerPassword, driverPassword] = await Promise.all(['admin123', 'manager123', 'driver123'].map(password));
 
   // 1. Seed Users
   const adminUser = await prisma.user.create({

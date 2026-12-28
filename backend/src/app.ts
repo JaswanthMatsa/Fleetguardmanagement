@@ -1,8 +1,10 @@
 import express, { Request, Response, NextFunction } from 'express';
+import aiRoutes from './routes/ai.routes';
+import { MlClient } from './services/ml.client';
 import cors from 'cors';
 import { ENV } from './config/env';
 import { authenticateJwt, authenticateDeviceOrJwt } from './middleware/auth.middleware';
-import { staffOnly, staffOrDevice } from './middleware/rbac.middleware';
+import { staffOnly, staffOrDevice, staffOrMaintenance } from './middleware/rbac.middleware';
 import authRoutes from './routes/auth.routes';
 import vehicleRoutes from './routes/vehicle.routes';
 import driverRoutes from './routes/driver.routes';
@@ -20,8 +22,14 @@ import notificationRoutes from './routes/notification.routes';
 
 export const createApp = () => {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1); // Render and nginx sit in front, so req.ip is the visitor
+  app.use((_req, res, next) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' });
+    next();
+  });
   app.use(cors({ origin: ENV.FRONTEND_ORIGINS }));
-  app.use(express.json());
+  app.use(express.json({ limit: '200kb' }));
   app.use(express.urlencoded({ extended: true }));
 
   if (ENV.NODE_ENV === 'development') {
@@ -32,16 +40,19 @@ export const createApp = () => {
   }
 
   // Public
-  app.get('/api/health', (_req: Request, res: Response) => {
+  app.get(['/health', '/api/health'], (_req: Request, res: Response) => {
     res.status(200).json({
       status: 'healthy',
       service: 'FleetGuard AI Backend & Real-Time Engine',
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.round(process.uptime()),
-      database: ENV.DATABASE_URL.startsWith('file:') ? 'SQLite' : 'PostgreSQL'
+      database: ENV.DATABASE_URL.startsWith('file:') ? 'SQLite' : 'PostgreSQL',
+      ml: MlClient.online ? 'online' : 'offline'
     });
   });
   app.use('/api/auth', authRoutes);
+
+  app.use('/api/ai', authenticateJwt, staffOrMaintenance, aiRoutes);
 
   // Devices (edge token) or staff
   app.use('/api/band', authenticateDeviceOrJwt, staffOrDevice, bandRoutes);
