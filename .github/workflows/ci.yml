@@ -109,7 +109,7 @@ jobs:
           docker run -d --name app --network host --memory 512m --memory-swap 512m --cpus 0.1 \
             -e DATABASE_URL -e JWT_SECRET -e SEED_DEMO=true -e PORT=5000 -e SIM_PAUSE_WHEN_IDLE=true -e BROADCAST_EVERY=2 -e FRONTEND_URL=http://localhost:4173 fleetguard
           start=$(date +%s)
-          until curl -sf localhost:5000/health > /dev/null; do [ $(( $(date +%s) - start )) -lt 400 ] || { docker logs app; exit 1; }; sleep 1; done
+          until curl -sf localhost:5000/health > /dev/null; do [ "$(docker inspect -f '{{.State.Running}}' app)" = true ] && [ $(( $(date +%s) - start )) -lt 400 ] || { echo "::error title=Container did not start::$(docker logs app 2>&1 | tail -25 | tr '\n' '~' | sed 's/~/%0A/g')"; exit 1; }; sleep 1; done
           echo "first start, with migrations and demo data: $(( $(date +%s) - start )) s" | tee -a measured.txt
           [ "$(docker exec app id -u)" != 0 ] && echo "runs without root"
       - name: Smoke test inside those limits
@@ -120,7 +120,7 @@ jobs:
         run: |
           count() { PGPASSWORD=ci psql -h localhost -U postgres fleetguard -Atc 'select (select count(*) from "User"), (select count(*) from "Vehicle"), (select min(id) from "Trip")'; }
           before=$(count); docker restart app; start=$(date +%s)
-          until curl -sf localhost:5000/health > /dev/null; do [ $(( $(date +%s) - start )) -lt 400 ] || { docker logs app; exit 1; }; sleep 1; done
+          until curl -sf localhost:5000/health > /dev/null; do [ "$(docker inspect -f '{{.State.Running}}' app)" = true ] && [ $(( $(date +%s) - start )) -lt 400 ] || { echo "::error title=Container did not start::$(docker logs app 2>&1 | tail -25 | tr '\n' '~' | sed 's/~/%0A/g')"; exit 1; }; sleep 1; done
           echo "later start: $(( $(date +%s) - start )) s" | tee -a measured.txt
           after=$(count); echo "$before -> $after"; [ "$before" = "$after" ]
       - name: Browser test
@@ -142,6 +142,7 @@ jobs:
       - if: always()
         run: |
           { echo '### Measured'; echo '```'; cat measured.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+          [ -s measured.txt ] && echo "::notice title=Measured::$(tr '\n' '~' < measured.txt | sed 's/~/%0A/g')"
           docker logs app 2>&1 | tail -60
 
   deploy:
