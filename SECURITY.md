@@ -21,3 +21,13 @@
 Use made-up people and routes only. Never upload real faces, recordings, health readings or location history. Never commit `.env`.
 
 Found a problem? Tell the repository owners privately, not in a public issue.
+
+## Visitors and accounts anyone can open
+
+- **Guest** sessions hold no record in the database and can change nothing. **Member** accounts can only drive the shared demo trucks. One rule in `backend/src/middleware/rbac.middleware.ts` decides this for every route, and `access.test.ts` checks it route by route.
+- The role is never read from the sign-up form. Only an admin can raise it, and that ends the old session.
+- Limits: 30 sign-ups an hour from one address and 200 a day in all; members share 150 new trips a day; routes must come from the built-in city list, so nobody can put their own words on a public page.
+- Email addresses are not verified, because that needs a mail service. Someone could sign up with an address that is not theirs. It gives them no access to anything of that person's.
+- Signing up with a known address says that it has an account. The hourly limit keeps that from being used to test long lists.
+- Camera pictures are read inside the browser and never sent. The content policy allows WebAssembly for this (`wasm-unsafe-eval`), not `eval`.
+

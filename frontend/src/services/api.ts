@@ -4,9 +4,10 @@ import { API_URL } from '../lib/backend';
 const api = axios.create({ baseURL: API_URL, timeout: 75_000 }); // long enough for a sleeping server and for the copilot
 
 export const signOut = () => {
+  const door = localStorage.getItem('user')?.includes('"GUEST"') ? '/welcome' : '/login';
   localStorage.removeItem('token');
   localStorage.removeItem('user');
-  if (window.location.pathname !== '/login') window.location.href = '/login';
+  if (!['/login', '/signup', '/welcome'].includes(window.location.pathname)) window.location.href = door;
 };
 
 /** Renews a session that is more than six hours old, so a long shift is never signed out mid-trip. */
@@ -34,6 +35,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) signOut();
+    if (error.response?.status === 403 && localStorage.getItem('user')?.includes('"GUEST"')) window.dispatchEvent(new Event('need-account'));
     return Promise.reject(error);
   }
 );

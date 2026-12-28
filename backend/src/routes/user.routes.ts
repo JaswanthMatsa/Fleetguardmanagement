@@ -12,7 +12,8 @@ const tempPassword = () => crypto.randomBytes(6).toString('base64url');
 
 // GET /api/users — office staff. Drivers are managed under /api/drivers.
 router.get('/', staffOnly, async (req: AuthRequest, res: Response) => {
-  const users = await prisma.user.findMany({ where: { role: { not: 'DRIVER' } }, select: { id: true, name: true, role: true, email: req.user!.role === 'ADMIN' }, orderBy: { name: 'asc' } });
+  // People who signed up by themselves are the admin's business only.
+  const users = await prisma.user.findMany({ where: { role: { notIn: req.user!.role === 'ADMIN' ? ['DRIVER'] : ['DRIVER', 'MEMBER'] } }, select: { id: true, name: true, role: true, email: req.user!.role === 'ADMIN' }, orderBy: { name: 'asc' } });
   return res.json(users);
 });
 
@@ -34,6 +35,18 @@ router.post('/:id/password', adminOnly, async (req: AuthRequest, res: Response) 
   await prisma.user.update({ where: { id: user.id }, data: { password: await bcrypt.hash(password, 10) } });
   revokeSessions(user.id);
   return res.json({ email: user.email, tempPassword: password });
+});
+
+// PATCH /api/users/:id/role — for example, make someone who signed up a manager
+router.patch('/:id/role', adminOnly, async (req: AuthRequest, res: Response) => {
+  const role = z.enum(['ADMIN', 'FLEET_MANAGER', 'MAINTENANCE_MANAGER', 'MEMBER']).safeParse(req.body?.role);
+  if (!role.success) return res.status(400).json({ error: 'Choose a role' });
+  if (req.params.id === req.user!.id) return res.status(400).json({ error: 'You cannot change your own role' });
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (!user || user.role === 'DRIVER') return res.status(404).json({ error: 'User not found' });
+  await prisma.user.update({ where: { id: user.id }, data: { role: role.data } });
+  revokeSessions(user.id); // the old session still carries the old role
+  return res.json({ id: user.id, role: role.data });
 });
 
 router.delete('/:id', adminOnly, async (req: AuthRequest, res: Response) => {

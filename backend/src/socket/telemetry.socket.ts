@@ -3,7 +3,8 @@ import { Server, Socket } from 'socket.io';
 import { prisma } from '../lib/prisma';
 import { ENV } from '../config/env';
 import { verifyToken } from '../middleware/auth.middleware';
-import { STAFF } from '../middleware/rbac.middleware';
+import { STAFF, VIEWERS } from '../middleware/rbac.middleware';
+import { readingSchema, WebCameraService } from '../services/web-camera.service';
 import { CoDriverService } from '../services/codriver.service';
 import { AlertDispatchService } from '../services/alert-dispatch.service';
 
@@ -46,6 +47,7 @@ export interface SafetyAlertPayload {
 }
 
 const FLEET_ROOM = 'fleet-telemetry';
+const VISITOR_ROOM = 'visitors';
 
 /** Vehicles a driver may watch: their assigned vehicle plus any trip in progress. */
 const vehiclesForDriver = async (userId: string) => {
@@ -70,6 +72,22 @@ export const setupSocketIO = (server: HttpServer): Server => {
 
   io.on('connection', async (socket: Socket) => {
     const { id, role } = socket.data.user;
+
+    if (VIEWERS.includes(role)) socket.join([VISITOR_ROOM, `user-${id}`]);
+    if (STAFF.includes(role) || role === 'MEMBER') {
+      let sent = 0, since = 0;
+      socket.on('camera:reading', async (m: unknown, reply: unknown) => {
+        const now = Date.now();
+        if (now - since > 10_000) { since = now; sent = 0; }
+        const r = ++sent <= 60 ? readingSchema.safeParse(m) : null;
+        const { TelemetrySimulator } = await import('../services/telemetry.simulator');
+        const truck = r?.success ? TelemetrySimulator.findState(r.data.vehicleId) : undefined;
+        const used = !!truck && r!.success && socket.connected && WebCameraService.put(truck.vehicleId, { userId: id, socketId: socket.id, practice: role === 'MEMBER' }, r!.data);
+        if (typeof reply === 'function') reply(used);
+      });
+      socket.on('camera:stop', () => WebCameraService.stop(socket.id));
+      socket.on('disconnect', () => WebCameraService.stop(socket.id));
+    }
 
     if (STAFF.includes(role)) {
       socket.join(FLEET_ROOM);
@@ -102,9 +120,12 @@ export const getIO = (): Server | null => ioInstance;
 /** Sends once to everyone watching the fleet or this vehicle. */
 const emitForVehicle = (event: string, vehicleId: string | undefined, payload: unknown) => {
   if (!ioInstance) return;
-  const target = vehicleId ? ioInstance.to(FLEET_ROOM).to(`vehicle-${vehicleId}`) : ioInstance.to(FLEET_ROOM);
-  target.emit(event, payload);
+  const staff = vehicleId ? ioInstance.to(FLEET_ROOM).to(`vehicle-${vehicleId}`) : ioInstance.to(FLEET_ROOM);
+  // While someone's own face drives a truck's safety check, other visitors must not watch the result.
+  const camera = vehicleId && event !== 'telemetry:update' ? WebCameraService.get(vehicleId) : null;
+  staff.to(camera ? `user-${camera.userId}` : VISITOR_ROOM).emit(event, payload);
 };
+export const emitSafety = (event: 'safety:state:update' | 'stop:update', vehicleId: string, payload: unknown) => emitForVehicle(event, vehicleId, payload);
 
 export const emitTelemetryUpdate = (telemetry: LiveTelemetryPayload) =>
   emitForVehicle('telemetry:update', telemetry.vehicleId, telemetry);

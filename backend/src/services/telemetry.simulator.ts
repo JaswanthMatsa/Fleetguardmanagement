@@ -12,6 +12,7 @@ import { MacroFatigueService } from './macro-fatigue.service';
 import { ENV } from '../config/env';
 import { GeofenceService } from './geofence.service';
 import { AlertDispatchService } from './alert-dispatch.service';
+import { WebCameraService } from './web-camera.service';
 
 export interface SimulatedVehicleState {
   vehicleId: string;
@@ -45,7 +46,8 @@ export interface SimulatedVehicleState {
   /** While in the future, a real device owns this vehicle and the simulation leaves it alone. */
   liveUntilMs?: number;
   /** Whether the last safety cycle used the real camera. */
-  onCamera?: boolean;
+  onCamera?: string;
+  practice?: boolean;
   lastSnapshotMs?: number;
   isPaused?: boolean;
   status?: 'RUNNING' | 'PAUSED' | 'IDLE' | 'COMPLETED';
@@ -447,29 +449,33 @@ export class TelemetrySimulator {
         if (canBindLiveCamera) {
           liveCameraAssigned = true;
         }
-        const useLiveCamera = canBindLiveCamera;
+        // A camera in someone's browser comes first: they chose this truck.
+        const web = !state.scenarioMode || state.scenarioMode === 'NORMAL' ? WebCameraService.get(state.vehicleId) : null;
+        const camera = web ?? (canBindLiveCamera ? this.liveAdasCache : null);
+        const practiceBy = web?.practice ? web.userId : undefined;
+        state.practice = !!practiceBy;
 
-        const activeEar = useLiveCamera ? this.liveAdasCache.ear : state.simulatedEar;
-        const activeMar = useLiveCamera ? this.liveAdasCache.mar : state.simulatedMar;
-        const activeRawStage = useLiveCamera ? this.liveAdasCache.stage : state.scenarioMode === 'STORY' ? state.simulatedStage ?? 0 : 0;
+        const activeEar = camera ? camera.ear : state.simulatedEar;
+        const activeMar = camera ? camera.mar : state.simulatedMar;
+        const activeRawStage = camera ? camera.stage : state.scenarioMode === 'STORY' ? state.simulatedStage ?? 0 : 0;
 
-        if (useLiveCamera) this.reportClosure(state, payload);
-        this.switchCamera(state, useLiveCamera);
+        if (camera) this.reportClosure(state, payload, camera, !!practiceBy);
+        this.switchCamera(state, web ? web.socketId : camera ? 'cab' : '');
 
         InterventionEngine.processSafetyCycle(
           state.vehicleId,
-          state.driverId,
+          practiceBy ? undefined : state.driverId,
           activeEar,
           activeMar,
           state.steerRate,
           state.latAccel,
           activeRawStage,
           state.speed,
-          state.tripId,
+          practiceBy ? undefined : state.tripId,
           undefined,
           undefined,
-          !useLiveCamera || this.liveAdasCache.faceDetected,
-          useLiveCamera ? this.liveAdasCache : { blinks: this.simulateBlinks(state), simulated: true }
+          !camera || camera.faceDetected,
+          camera ? { ...camera, practiceBy } : { blinks: this.simulateBlinks(state), simulated: true }
         )
           .then((a) => this.afterCycle(state, payload, a, state.currentSegmentIndex))
           .catch(() => {});
@@ -502,8 +508,8 @@ export class TelemetrySimulator {
    * Finds state by vehicle ID or plateNumber
    */
   /** The camera saw a long eye closure: tell everyone and keep a record. */
-  private static reportClosure(state: SimulatedVehicleState, payload: LiveTelemetryPayload) {
-    const { stage, ear } = this.liveAdasCache;
+  private static reportClosure(state: SimulatedVehicleState, payload: LiveTelemetryPayload, camera: { stage: number; ear: number; closureDuration: number }, practice: boolean) {
+    const { stage, ear } = camera;
     if (stage < 2) return;
     const lastAlert = this.lastAlertEmitMs.get(state.vehicleId) || 0;
     if (Date.now() - lastAlert > 6000) {
@@ -517,10 +523,11 @@ export class TelemetrySimulator {
         severity,
         stage: stage,
         earValue: ear,
-        closureDuration: this.liveAdasCache.closureDuration,
+        closureDuration: camera.closureDuration,
         timestamp: new Date().toISOString(),
         message: `Live ADAS ${eventType} detected (EAR ${ear.toFixed(2)})`
-      });
+      }, !practice);
+      if (practice) return;
       prisma.driverSafetyEvent
         .create({
           data: {
@@ -531,7 +538,7 @@ export class TelemetrySimulator {
             severity,
             stage: stage,
             earValue: ear,
-            closureDuration: this.liveAdasCache.closureDuration,
+            closureDuration: camera.closureDuration,
             latitude: payload.latitude,
             longitude: payload.longitude
           }
@@ -541,13 +548,13 @@ export class TelemetrySimulator {
   }
 
   /** Real and simulated faces must not share one "usual", so start again when the source changes. */
-  private static switchCamera(state: SimulatedVehicleState, onCamera: boolean) {
+  private static switchCamera(state: SimulatedVehicleState, onCamera: string) {
     if (state.onCamera !== undefined && state.onCamera !== onCamera) MacroFatigueService.resetMacro(state.vehicleId);
     state.onCamera = onCamera;
   }
 
   private static afterCycle(state: SimulatedVehicleState, payload: LiveTelemetryPayload, a: FullSafetyAssessment, routeIndex: number) {
-    const rehearsal = state.scenarioMode === 'STORY'; // must not text, email or record anything
+    const rehearsal = state.scenarioMode === 'STORY' || !!state.practice; // must not text, email or record anything
     if (a.coDriver?.missed) this.reportNoAnswer(state, payload, rehearsal);
     if (!rehearsal) AlertDispatchService.fromAssessment(a, state.plateNumber, state.driverName);
     if (state.status === 'COMPLETED' || state.isPaused) return;
@@ -930,24 +937,26 @@ export class TelemetrySimulator {
       });
     }
 
-    const cam = this.liveAdasCache;
-    const useCamera = cam.online && cam.cameraActive && Date.now() - cam.updatedAt < 2500;
-    if (useCamera) this.reportClosure(state, payload);
-    this.switchCamera(state, useCamera);
+    // A real truck on the road. Someone only trying the app must never stand in for its driver.
+    const web = WebCameraService.get(state.vehicleId), cab = this.liveAdasCache;
+    const cam = web && !web.practice ? web : cab.online && cab.cameraActive && Date.now() - cab.updatedAt < 2500 ? cab : null;
+    state.practice = false;
+    if (cam) this.reportClosure(state, payload, cam, false);
+    this.switchCamera(state, cam === web && web ? web.socketId : cam ? 'cab' : '');
     const assessment = await InterventionEngine.processSafetyCycle(
       state.vehicleId,
       state.driverId,
-      useCamera ? cam.ear : state.simulatedEar,
-      useCamera ? cam.mar : state.simulatedMar,
+      cam ? cam.ear : state.simulatedEar,
+      cam ? cam.mar : state.simulatedMar,
       steerRate,
       latAccel,
-      useCamera ? cam.stage : 0,
+      cam ? cam.stage : 0,
       speed,
       state.tripId,
       undefined,
       undefined,
-      !useCamera || cam.faceDetected,
-      useCamera ? cam : undefined
+      !cam || cam.faceDetected,
+      cam ?? undefined
     );
     this.afterCycle(state, payload, assessment, nearestIndex([payload.latitude, payload.longitude], state.routeCoordinates));
 

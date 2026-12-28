@@ -11,14 +11,15 @@ import { useServer } from '../lib/wake';
 import { ServerNotice } from '../components/ServerNotice';
 import { label, short } from '../lib/format';
 import { calm, gsap, useGSAP } from '../lib/motion';
-import { FLEET, STAFF } from '../lib/roles';
+import { SEES_FLEET, SEES_ROAD, STAFF } from '../lib/roles';
+import { GuestBar } from '../components/GuestBar';
 import { t, useLang } from '../lib/i18n';
 import { LanguageSwitch } from '../components/LanguageSwitch';
 
 const NAV = [
-  { group: '', items: [{ to: '/', icon: House, text: 'Home', roles: STAFF }, { to: '/cab', icon: Gauge, text: 'Drive', roles: ['DRIVER'] }] },
-  { group: 'On the road', items: [{ to: '/tracking', icon: Map, text: 'Live', roles: STAFF }, { to: '/incidents', icon: AlertTriangle, text: 'Incidents', roles: STAFF }, { to: '/trips', icon: Route, text: 'Trips', roles: [...STAFF, 'DRIVER'] }] },
-  { group: 'Fleet', items: [{ to: '/check', icon: Stethoscope, text: 'Vehicle check', roles: FLEET }, { to: '/vehicles', icon: Truck, text: 'Vehicles', roles: FLEET }, { to: '/drivers', icon: Users, text: 'Drivers', roles: FLEET }, { to: '/copilot', icon: MessageCircleQuestion, text: 'Ask Buddy', roles: FLEET }, { to: '/settings', icon: Settings, text: 'Settings', roles: STAFF }] }
+  { group: '', items: [{ to: '/', icon: House, text: 'Home', roles: SEES_ROAD }, { to: '/cab', icon: Gauge, text: 'Drive', roles: ['DRIVER'] }] },
+  { group: 'On the road', items: [{ to: '/tracking', icon: Map, text: 'Live', roles: SEES_ROAD }, { to: '/incidents', icon: AlertTriangle, text: 'Incidents', roles: SEES_ROAD }, { to: '/trips', icon: Route, text: 'Trips', roles: [...SEES_ROAD, 'DRIVER'] }] },
+  { group: 'Fleet', items: [{ to: '/check', icon: Stethoscope, text: 'Vehicle check', roles: SEES_FLEET }, { to: '/vehicles', icon: Truck, text: 'Vehicles', roles: SEES_FLEET }, { to: '/drivers', icon: Users, text: 'Drivers', roles: SEES_FLEET }, { to: '/copilot', icon: MessageCircleQuestion, text: 'Ask Buddy', roles: SEES_FLEET }, { to: '/settings', icon: Settings, text: 'Settings', roles: STAFF }] }
 ];
 
 const Loading = () => <div className="mx-auto w-full max-w-[1480px] space-y-5 p-4 md:p-8" role="status" aria-label="Loading"><Skeleton className="h-10 w-56" /><Skeleton className="h-64" /><div className="grid gap-5 md:grid-cols-3"><Skeleton className="h-40" /><Skeleton className="h-40" /><Skeleton className="h-40" /></div></div>;
@@ -65,7 +66,7 @@ export const DashboardLayout = () => {
             <p className="truncate text-sm font-medium">{short(user?.name)}</p>
             <p className="flex items-center gap-1.5 text-xs text-muted"><span className={`size-1.5 rounded-full ${connected ? 'bg-good' : 'bg-bad'}`} />{connected ? label(role) : t('Reconnecting')}</p>
           </div>
-          {FLEET.includes(role) && <NavLink to="/research" aria-label={t('Research')} title={t('Research')} onClick={() => setOpenAt(null)} className={({ isActive }) => `rounded-lg p-2 hover:bg-sand hover:text-ink ${isActive ? 'bg-sand text-ink' : 'text-muted'}`}><FlaskConical className="size-4" /></NavLink>}
+          {SEES_FLEET.includes(role) && <NavLink to="/research" aria-label={t('Research')} title={t('Research')} onClick={() => setOpenAt(null)} className={({ isActive }) => `rounded-lg p-2 hover:bg-sand hover:text-ink ${isActive ? 'bg-sand text-ink' : 'text-muted'}`}><FlaskConical className="size-4" /></NavLink>}
           <button type="button" onClick={logout} aria-label={t('Sign out')} title={t('Sign out')} className="rounded-lg p-2 text-muted hover:bg-sand hover:text-ink"><LogOut className="size-4" /></button>
         </div>
       </aside>
@@ -76,6 +77,7 @@ export const DashboardLayout = () => {
           <span className="display flex-1 text-2xl font-semibold">FleetGuard</span>
           <LanguageSwitch className="max-w-32" />
         </header>
+        {role === 'GUEST' && <GuestBar />}
         <main id="main" ref={main} className="flex-1 overflow-y-auto overflow-x-hidden">
           <ServerNotice server={server} retry={retry} className="mx-4 mt-4 md:mx-8" />
           <div ref={view} className="flex min-h-full flex-col">
@@ -83,7 +85,7 @@ export const DashboardLayout = () => {
           </div>
         </main>
       </div>
-      {FLEET.includes(role) && <ErrorBoundary quiet><GuardBuddy /></ErrorBoundary>}
+      {SEES_FLEET.includes(role) && <ErrorBoundary quiet><GuardBuddy /></ErrorBoundary>}
     </div>
   );
 };

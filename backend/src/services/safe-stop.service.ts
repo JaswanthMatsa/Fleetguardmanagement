@@ -2,7 +2,7 @@ import axios from 'axios';
 import { ENV } from '../config/env';
 import { INDIAN_CITIES } from '../data/indian-cities';
 import { getHaversineDistanceMeters } from './osrm.service';
-import { getIO } from '../socket/telemetry.socket';
+import { emitSafety } from '../socket/telemetry.socket';
 
 /**
  * Where can a tired driver stop next? Rest areas and fuel stations ahead on the route from OpenStreetMap,
@@ -85,7 +85,7 @@ export class SafeStopService {
   private static plans = new Map<string, Plan>();
 
   private static send(vehicleId: string, stop: (Omit<Stop, 'index'> & { km: number }) | null) {
-    getIO()?.to('fleet-telemetry').to(`vehicle-${vehicleId}`).emit('stop:update', { vehicleId, stop });
+    emitSafety('stop:update', vehicleId, { vehicleId, stop });
   }
 
   /** Called after every safety decision. A suggestion stays until it is passed or the trip ends. */

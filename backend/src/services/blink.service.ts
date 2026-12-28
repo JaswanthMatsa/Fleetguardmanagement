@@ -103,6 +103,7 @@ export class BlinkService {
   }
 
   private static save(driverId: string, p: Profile) {
+    if (driverId.startsWith('try:')) return;
     prisma.driverBlinks.upsert({ where: { driverId }, create: { driverId, ...p }, update: { ...p } }).catch((e) => console.warn('[Blinks] Not saved:', e.message));
   }
 
@@ -119,6 +120,15 @@ export class BlinkService {
     if (!this.profiles.has(key)) this.seed(key, { n: NEED, mean: SIM_USUAL_MS, m2: SIM_SPREAD_MS ** 2 * (NEED - 1) });
     const s = this.update(key, feed, now);
     return s && { ...s, simulated: true };
+  }
+  /** Someone trying the browser camera has a "usual" of their own. It lives in memory and is never saved. */
+  static practice(userId: string, feed: BlinkFeed, now: number): BlinkState | null {
+    const key = `try:${userId}`;
+    if (!this.profiles.has(key)) {
+      for (const k of this.profiles.keys()) if (k.startsWith('try:') && this.profiles.size > 2000) { this.profiles.delete(k); this.sessions.delete(k); }
+      this.seed(key, { n: 0, mean: 0, m2: 0 });
+    }
+    return this.update(key, feed, now);
   }
   static seed(driverId: string, p: Profile) { this.profiles.set(driverId, p); this.sessions.delete(driverId); }
 }
