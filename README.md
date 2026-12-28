@@ -2,7 +2,9 @@
 
 [![CI and deploy](https://github.com/JaswanthMatsa/Fleetguardmanagement/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/JaswanthMatsa/Fleetguardmanagement/actions/workflows/ci.yml)
 
-FleetGuard watches over truck drivers. A rule-based safety engine warns a driver before they fall asleep. Small, explainable models score risk, and a copilot answers questions with sources. It runs for free on Cloudflare Pages and Render.
+FleetGuard watches over truck drivers. A rule-based safety engine warns a driver before they fall asleep. Small, explainable models score risk, and a copilot answers questions with sources. It runs for free on Cloudflare and Render.
+
+**Try it: [fleetguard.nancy727.workers.dev](https://fleetguard.nancy727.workers.dev)** — press **Explore the app**; no account needed. The server sleeps when nobody visits, so the first page can take about a minute. The fleet is made up.
 
 > **What is real and what is not.** Alerts come from rules, never from a language model. The fatigue watch was tested on **58 real people** at home, not on drivers. The live risk score learned from **simulated** labels. The brake model learned from **60,000 real Scania truck records**, but FleetGuard's own trucks only replay that data as an example. [docs/EXPERIMENTAL_RESULTS.md](docs/EXPERIMENTAL_RESULTS.md) has every number, including the ones that are not flattering.
 
@@ -14,6 +16,18 @@ FleetGuard watches over truck drivers. A rule-based safety engine warns a driver
 - **Seven languages:** English, हिन्दी, ਪੰਜਾਬੀ, বাংলা, मराठी, தமிழ், తెలుగు. The driver's screen adds ಕನ್ನಡ.
 - **Research page** (flask icon): the studies, baselines, ablations, limits and the simulator. In English only.
 - **Safety engine, camera worker, trips, zones, roles, fit check, co-driver, wrist band and a driver's phone app.**
+
+### Visitors, accounts and the camera
+
+| Who | How | What they may do |
+| --- | --- | --- |
+| Guest | **Explore the app** | See every page except Settings, ask Buddy, try a what-if, use the camera. Nothing is changed or saved |
+| Member | **Create account** | Also start and end trips, run demos, and connect their camera to a truck |
+| Driver, maintenance, manager, admin | The admin adds them, or raises a member's role under **Settings, Team** | As before |
+
+Guests and members never see email addresses, licence numbers, eye measurements or the list of accounts. Email addresses are not verified, and a forgotten password is reset by the admin. `OPEN_SIGNUP=false` on the backend closes both doors for a private fleet.
+
+**The camera on the Live page runs in the browser**, with the same face tracker and eye model as the in-cab worker (`frontend/src/vision`; `ml/tests/test_web_eyes.py` checks that both give the same answer). The video never leaves the device. A guest sends nothing. A member sends a few numbers twice a second (how open the eyes and mouth are, how long the eyes have been shut, blink lengths); they stay in memory, other visitors do not see that truck's safety check meanwhile, and nothing is recorded, texted or emailed. A manager's camera counts as the truck's real one. After retraining the eyes, run `python ml/src/export_eyes_web.py`.
 
 ### Languages
 
@@ -30,7 +44,7 @@ Speaking and listening use the browser, so they are free. Buddy answers in the l
 ## Architecture
 
 ```text
-Cloudflare Pages (static)                 Render free service, one container
+Cloudflare (static)                       Render free service, one container
 React, Three.js, GSAP   ── HTTPS, wss ──► Express API, safety engine, simulator ──► SQLite (rebuilt on start)
                                               │                                       or Neon via DATABASE_URL
                                               ▼ localhost only

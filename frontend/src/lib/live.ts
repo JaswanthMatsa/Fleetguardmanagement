@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { SOCKET_URL } from './backend';
 import { signOut } from '../services/api';
+import { VIEWERS } from './roles';
 
 export interface Telemetry {
   vehicleId: string;
@@ -129,11 +130,28 @@ const connect = () => {
 export const cabReady = (vehicleId: string, on: boolean) => { if (socket?.connected) socket.emit('codriver:ready', { vehicleId, on }); };
 export const cabAnswer = (vehicleId: string, id: number, done: (ok: boolean) => void) => { if (socket?.connected) socket.emit('codriver:answer', { vehicleId, id }, done); };
 
+/** Eye readings from this browser's camera, for one truck. `done` hears whether the server used them. */
+export const sendReading = (vehicleId: string, r: { face: boolean; ear: number; mar: number; stage: number; closure: number; blinks: { total: number; recent: number[] } }, done: (used: boolean) => void) => {
+  if (socket?.connected) socket.volatile.emit('camera:reading', { vehicleId, ...r }, done);
+};
+export const stopReadings = () => { if (socket?.connected) socket.emit('camera:stop'); };
+
+/** Visitors who left the tab in the background do not need live data, and a free server has little to give. */
+const restWhenHidden = () => {
+  if (!VIEWERS.some((r) => localStorage.getItem('user')?.includes(`"${r}"`))) return () => {};
+  let rest: number | undefined;
+  const change = () => { clearTimeout(rest); if (document.hidden) rest = window.setTimeout(() => socket?.disconnect(), 60_000); else if (socket && !socket.connected) socket.connect(); };
+  document.addEventListener('visibilitychange', change);
+  return () => { clearTimeout(rest); document.removeEventListener('visibilitychange', change); };
+};
+
 /** Mounted once by the signed-in layout. */
 export const useLiveConnection = () =>
   useEffect(() => {
     if (users++ === 0) connect();
+    const awake = restWhenHidden();
     return () => {
+      awake();
       if (--users === 0) {
         socket?.disconnect();
         socket = null;

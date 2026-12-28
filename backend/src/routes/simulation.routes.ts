@@ -1,12 +1,16 @@
 import { fail } from '../lib/http';
 import { BandService } from '../services/band.service';
-import { Router, Request, Response } from 'express';
+import { Router, NextFunction, Request, Response } from 'express';
 import { MlClient } from '../services/ml.client';
 import { prisma } from '../lib/prisma';
 import { SafetyStateEngine } from '../services/safety-state.engine';
 import { RecoveryEngine } from '../services/recovery.engine';
 import { TelemetrySimulator } from '../services/telemetry.simulator';
 import { WorkloadGateService } from '../services/workload-gate.service';
+import { INDIAN_CITIES } from '../data/indian-cities';
+import { rateLimit } from '../lib/rate-limit';
+import type { AuthRequest } from '../middleware/auth.middleware';
+import { VIEWERS } from '../middleware/rbac.middleware';
 
 const router = Router();
 
@@ -100,8 +104,14 @@ router.get('/status/:vehicleId', (req: Request, res: Response) => {
   return res.status(200).json(state);
 });
 
+// Members share these trucks, so what they may type into them is limited, and so is how much they can store.
+const isMember = (req: AuthRequest) => req.user?.role === 'MEMBER';
+const perMember = rateLimit(12, 60_000), allMembers = rateLimit(150, 24 * 3_600_000, () => 'all');
+const memberLimit = (req: AuthRequest, res: Response, next: NextFunction) => (isMember(req) ? perMember(req, res, () => allMembers(req, res, next)) : next());
+const HUBS = new Set(INDIAN_CITIES.map((c) => c.hubName));
+
 // POST /api/simulation/start
-router.post('/start', async (req: Request, res: Response) => {
+router.post('/start', memberLimit, async (req: Request, res: Response) => {
   try {
     const {
       vehicleId,
@@ -118,6 +128,11 @@ router.post('/start', async (req: Request, res: Response) => {
 
     if (!vehicleId) {
       return res.status(400).json({ error: 'vehicleId is required' });
+    }
+    if (isMember(req)) {
+      const v = Number(speed);
+      if (!(corridorId ? typeof corridorId === 'string' : HUBS.has(originName) && HUBS.has(destinationName))) return res.status(400).json({ error: 'Choose a city from the list' });
+      if (!(v >= 30 && v <= 110)) return res.status(400).json({ error: 'Choose a speed from 30 to 110 km/h' });
     }
     const { TelemetrySimulator } = require('../services/telemetry.simulator');
     const state = await TelemetrySimulator.startTrip({
@@ -357,7 +372,7 @@ router.post('/run', async (req: Request, res: Response) => {
     const mlSource = scored.source === 'model' ? 'fastapi_ml' : 'heuristic_fallback';
 
     // Save simulation record
-    const simRecord = await prisma.scenarioSimulation.create({
+    const simRecord = VIEWERS.includes((req as AuthRequest).user?.role ?? '') ? { id: 'not-saved', createdAt: new Date() } : await prisma.scenarioSimulation.create({
       data: {
         name,
         speed: numSpeed,
@@ -414,7 +429,7 @@ router.post('/band', (req: Request, res: Response) => {
 router.post('/trigger-scenario', (req: Request, res: Response) => {
   try {
     const { scenario = 'NORMAL', vehicleId } = req.body;
-    const { TelemetrySimulator } = require('../services/telemetry.simulator');
+    if (isMember(req) && !TelemetrySimulator.findState(String(vehicleId ?? ''))) return res.status(404).json({ error: 'Vehicle not found' });
     TelemetrySimulator.triggerScenario(scenario, vehicleId);
     return res.status(200).json({
       success: true,

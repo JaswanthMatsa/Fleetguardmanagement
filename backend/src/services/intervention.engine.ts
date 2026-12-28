@@ -11,7 +11,7 @@ import { MacroFatigueService } from './macro-fatigue.service';
 import { FORECAST_INTERVENTION_POLICY } from '../config/forecast.policy';
 import { MACRO_FATIGUE_POLICY } from '../config/macro-fatigue.policy';
 import { MlClient, MlRisk } from './ml.client';
-import { getIO } from '../socket/telemetry.socket';
+import { emitSafety } from '../socket/telemetry.socket';
 
 
 export interface FullSafetyAssessment {
@@ -49,7 +49,7 @@ export class InterventionEngine {
     timestampMs: number = Date.now(),
     macroCouplingEnabled = true,
     faceValid = true,
-    camera?: { pitch?: number; blinks?: BlinkFeed; simulated?: boolean }
+    camera?: { pitch?: number; blinks?: BlinkFeed; simulated?: boolean; /** user trying the browser camera: record nothing */ practiceBy?: string }
   ): Promise<FullSafetyAssessment> {
     // 1. Fetch driver memory (session hours, cumulative strain)
     const memory = await SafetyMemoryService.getDriverMemory(driverId);
@@ -159,7 +159,7 @@ export class InterventionEngine {
     }
 
     // Slower blinks than this driver's own usual: a gentle early warning, and nothing stronger.
-    const blinks = camera?.simulated && camera.blinks ? BlinkService.simulated(vehicleId, camera.blinks, timestampMs) : BlinkService.update(driverId, camera?.blinks, timestampMs);
+    const blinks = camera?.practiceBy && camera.blinks ? BlinkService.practice(camera.practiceBy, camera.blinks, timestampMs) : camera?.simulated && camera.blinks ? BlinkService.simulated(vehicleId, camera.blinks, timestampMs) : BlinkService.update(driverId, camera?.blinks, timestampMs);
     if (blinks?.state === 'slow' && cognitiveHeadroom.recommendedIntervention === 'NONE' && !cognitiveHeadroom.isSuppressed && !cognitiveHeadroom.forecast_delayed) {
       cognitiveHeadroom.recommendedIntervention = 'LEVEL_1_VISUAL';
       cognitiveHeadroom.modulatedStage = Math.max(cognitiveHeadroom.modulatedStage, 1);
@@ -204,11 +204,11 @@ export class InterventionEngine {
     this.last.set(vehicleId, assessment);
 
     // Asynchronously log significant forecast decisions to ForecastLog table
-    if (
+    if (!camera?.practiceBy && (
       forecastResult.forecastActive ||
       workloadGate.interventionDelayed ||
       cognitiveHeadroom.predicted_seconds_to_critical !== null
-    ) {
+    )) {
       try {
         await prisma.forecastLog.create({
           data: {
@@ -246,11 +246,7 @@ export class InterventionEngine {
     }
 
     // Broadcast safety state over WebSockets to frontend
-    const io = getIO();
-    if (io) {
-      io.to('fleet-telemetry').emit('safety:state:update', assessment);
-      io.to(`vehicle-${vehicleId}`).emit('safety:state:update', assessment);
-    }
+    emitSafety('safety:state:update', vehicleId, assessment);
 
     return assessment;
   }

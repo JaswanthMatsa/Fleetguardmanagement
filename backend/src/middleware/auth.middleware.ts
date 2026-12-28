@@ -36,6 +36,13 @@ export const isEdgeToken = (token?: string) => {
   return crypto.timingSafeEqual(hash(token), hash(ENV.ADAS_EDGE_TOKEN));
 };
 
+/** Visitors see the fleet, never contact details, licence numbers or eye measurements. */
+const HIDDEN = new Set(['email', 'licenseNumber', 'assignee', 'earValue', 'closureDuration']);
+const hideDetails = (res: Response) => {
+  const json = res.json.bind(res);
+  res.json = (body) => json(JSON.parse(JSON.stringify(body ?? null, (k, v) => (HIDDEN.has(k) ? undefined : v))));
+};
+
 /** 401 = not signed in (the client logs out). 403 is reserved for "signed in, but not allowed". */
 export const authenticateJwt = (req: AuthRequest, res: Response, next: NextFunction) => {
   // <img> cannot send headers, so the MJPEG stream alone may pass its token in the URL.
@@ -44,6 +51,7 @@ export const authenticateJwt = (req: AuthRequest, res: Response, next: NextFunct
   if (!token) return res.status(401).json({ error: 'Sign in required' });
   try {
     req.user = verifyToken(token);
+    if ((req.user.role === 'GUEST' || req.user.role === 'MEMBER') && !req.originalUrl.startsWith('/api/auth/')) hideDetails(res);
     next();
   } catch {
     return res.status(401).json({ error: 'Session expired' });

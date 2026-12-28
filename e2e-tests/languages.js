@@ -20,6 +20,15 @@ const PAGES = ['/', '/tracking', '/incidents', '/trips', '/check', '/vehicles', 
     await page.fill('input[type=email]', 'admin@fleetguard.ai'); await page.fill('input[type=password]', 'admin123'); await page.click('button[type=submit]');
     await page.waitForURL((u) => !u.pathname.includes('login'));
     const missing = new Set(), wide = [];
+    // The front pages are read without the session, then it is put back.
+    const session = await page.evaluate(() => ({ ...localStorage }));
+    for (const path of ['/welcome', '/signup', '/login']) {
+      await page.goto(URL + path); await page.waitForSelector('h2'); await page.waitForTimeout(300);
+      const r = await page.evaluate(() => ({ miss: [...window.__untranslated], over: document.documentElement.scrollWidth - innerWidth }));
+      r.miss.filter((x) => !KEEP.test(x)).forEach((x) => { missing.add(x); all.add(x); });
+      if (r.over > 0) wide.push(`${path} +${r.over}px`);
+    }
+    await page.evaluate((s) => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, v)), session);
     for (const path of PAGES) {
       await page.goto(URL + path); await page.waitForTimeout(1800);
       for (const d of await page.locator('main details:not([open]) > summary').all()) await d.click().catch(() => {});

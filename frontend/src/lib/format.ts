@@ -10,7 +10,7 @@ export const place = (hub?: string | null) => INDIAN_CITIES.find((c) => c.hubNam
 const LABELS: Record<string, string> = {
   IN_PROGRESS: 'On the road', ON_TRIP: 'On trip', OFF_DUTY: 'Off duty', RUNNING: 'Driving', IDLE: 'Idle',
   CRITICAL_STRAIN: 'Critical', OPTIMAL: 'Good', MODERATE: 'Fair', LOW: 'Low',
-  DRIVER_DROWSINESS: 'Drowsiness', MICRO_SLEEP: 'Micro-sleep', FLEET_MANAGER: 'Manager', MAINTENANCE_MANAGER: 'Maintenance',
+  DRIVER_DROWSINESS: 'Drowsiness', MICRO_SLEEP: 'Micro-sleep', FLEET_MANAGER: 'Manager', MEMBER: 'Member', GUEST: 'Guest', MAINTENANCE_MANAGER: 'Maintenance',
   ACKNOWLEDGED: 'Seen', NO_RESPONSE: 'No answer', READY: 'Ready', TIRED: 'Tired', REDO: 'Redo', ZONE_ENTRY: 'Entered zone', OFF_ROUTE: 'Off route'
 };
 export const label = (s?: string) =>

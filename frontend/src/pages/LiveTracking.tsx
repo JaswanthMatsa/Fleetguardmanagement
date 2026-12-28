@@ -147,7 +147,7 @@ const LiveTracking = () => {
           </div>
         </div>
         <div className="min-w-0 space-y-4">
-          <AdasCameraFeed driving={driving} blinks={safety?.blinks} driverId={t?.driverId} notify={notify} />
+          <AdasCameraFeed driving={driving} blinks={safety?.blinks} driverId={t?.driverId} vehicleId={t?.vehicleId} notify={notify} />
           <HeadroomCard data={safety?.cognitiveHeadroom} />
         </div>
       </div>

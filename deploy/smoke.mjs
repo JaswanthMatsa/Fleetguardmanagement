@@ -1,7 +1,7 @@
 /**
  * Checks a running deployment from the outside.
  *   API=https://x.onrender.com WEB=https://x.pages.dev EMAIL=... PASSWORD=... node deploy/smoke.mjs
- * WEB, EMAIL and PASSWORD are optional; what cannot be checked without them is reported as SKIPPED. It changes nothing.
+ * WEB, EMAIL and PASSWORD are optional. Without a sign-in it looks around as a guest. It changes nothing.
  */
 const { API = 'http://localhost:5000', WEB, EMAIL, PASSWORD, COMMIT, WAIT_S = '240', ML_REQUIRED = 'true' } = process.env;
 let failed = 0;
@@ -38,12 +38,27 @@ if (WEB) {
   say('a deep link opens after refresh', (await fetch(`${WEB}/tracking`)).ok);
   say('website sends a content policy', !!page.headers.get('content-security-policy'));
   say('website may call the API', (await get('/health', { headers: { Origin: WEB } })).headers.get('access-control-allow-origin') === WEB);
+  const allowed = page.headers.get('permissions-policy') ?? '';
+  say('website may use its own camera', allowed.includes('camera=(self)') && (page.headers.get('content-security-policy') ?? '').includes("'wasm-unsafe-eval'"));
+  for (const [file, size] of [['eye_state.bin', 602628], ['face_landmarker.task', 3758596]]) say(`camera model ${file}`, (await (await fetch(`${WEB}/vision/${file}`)).arrayBuffer()).byteLength === size);
 } else skip('website', 'WEB not set');
 
-if (EMAIL && PASSWORD) {
-  const login = await get('/api/auth/login', { method: 'POST', headers: json, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) });
+const guest = await (await get('/api/auth/guest', { method: 'POST' })).json();
+say('a visitor may look around', guest.user?.role === 'GUEST');
+if (guest.token) {
+  const auth = { headers: { ...json, Authorization: `Bearer ${guest.token}` } };
+  const drivers = await get('/api/drivers', auth);
+  say('a visitor sees drivers, never their email', drivers.ok && !(await drivers.text()).includes('@'));
+  say('a visitor cannot see accounts or change a trip', (await get('/api/users', auth)).status === 403 && (await get('/api/simulation/stop', { ...auth, method: 'POST', body: '{}' })).status === 403);
+}
+say('sign-up refuses a short password', (await get('/api/auth/signup', { method: 'POST', headers: json, body: '{"name":"x","email":"x@example.com","password":"x"}' })).status === 400);
+
+{
+  const signedIn = !!(EMAIL && PASSWORD);
+  if (!signedIn) skip('manager sign-in', 'EMAIL and PASSWORD not set, so the rest runs as a guest');
+  const login = signedIn ? await get('/api/auth/login', { method: 'POST', headers: json, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) }) : { ok: !!guest.token, json: () => guest };
   const { token, user } = await login.json();
-  say('sign in', login.ok, user?.role);
+  say('session', login.ok, user?.role);
   if (token) {
     const auth = { headers: { ...json, Authorization: `Bearer ${token}` } };
     for (const p of ['vehicles', 'drivers', 'trips', 'safety/events', 'analytics/kpis', 'analytics/trend', 'geofences', 'risk/latest']) say(`GET /api/${p}`, (await get(`/api/${p}`, auth)).ok);
@@ -72,6 +87,6 @@ if (EMAIL && PASSWORD) {
       say('copilot answers with sources', q.citations?.length > 0, q.generator?.mode);
     }
   }
-} else skip('signed-in checks', 'EMAIL and PASSWORD not set');
+}
 console.log(failed ? `\n${failed} failed` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);

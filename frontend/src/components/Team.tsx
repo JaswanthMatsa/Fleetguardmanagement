@@ -28,13 +28,16 @@ export const Team = ({ notify }: { notify: (text: string, tone?: Tone) => void }
     setAsking(null);
   });
 
+  const change = (p: Person, role: string) => run(async () => { await api.patch(`/users/${p.id}/role`, { role }); notify('Saved'); });
+
   return (
     <Card title="Team" aside={<Button icon={<Plus />} onClick={() => setForm(BLANK)}>Add</Button>}>
       <ul className="divide-y divide-line">
         {people.map((p) => (
           <li key={p.id} className="flex items-center gap-1 py-2">
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={p.email}>{short(p.name)}</p><p className="text-xs text-muted">{label(p.role)}</p></div>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={p.email}>{short(p.name)}</p><p className="truncate text-xs text-muted">{p.id === me?.id ? label(p.role) : p.email}</p></div>
             {p.id !== me?.id && <>
+              <select aria-label={t('Role for {name}', { name: short(p.name) })} value={p.role} disabled={busy} onChange={(e) => change(p, e.target.value)} className="h-8 rounded-lg border border-line bg-surface px-1.5 text-xs">{['MEMBER', 'MAINTENANCE_MANAGER', 'FLEET_MANAGER', 'ADMIN'].map((r) => <option key={r} value={r}>{label(r)}</option>)}</select>
               <button type="button" aria-label={`New password for ${short(p.name)}`} title="New password" onClick={() => setAsking({ person: p, what: 'reset' })} className="rounded-lg p-2 text-muted hover:text-ink"><KeyRound className="size-4" /></button>
               <button type="button" aria-label={`Delete ${short(p.name)}`} title="Delete" onClick={() => setAsking({ person: p, what: 'delete' })} className="rounded-lg p-2 text-muted hover:text-bad"><Trash2 className="size-4" /></button>
             </>}

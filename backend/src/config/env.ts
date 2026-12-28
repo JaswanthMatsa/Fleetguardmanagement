@@ -30,6 +30,8 @@ export const ENV = {
   JWT_SECRET: process.env.JWT_SECRET || 'fleetguard-super-secret-jwt-key-2026',
   /** FRONTEND_URL may list several origins, comma separated. */
   FRONTEND_ORIGINS: origins.map(toOrigin),
+  /** Lets visitors look around and create their own accounts. Set to false for a private fleet. */
+  OPEN_SIGNUP: process.env.OPEN_SIGNUP !== 'false',
   ML_SERVICE_URL: process.env.ML_SERVICE_URL || 'http://127.0.0.1:5001',
   ADAS_EDGE_TOKEN: process.env.ADAS_EDGE_TOKEN || '',
   MQTT_URL: process.env.MQTT_URL || '',

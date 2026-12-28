@@ -85,3 +85,8 @@
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
+
+/* Tamil and Telugu words are long, and one of them must still fit across a phone. */
+@media (max-width: 40rem) {
+  :root:is(:lang(ta), :lang(te)) h1 { font-size: 1.85rem; overflow-wrap: anywhere; }
+}
