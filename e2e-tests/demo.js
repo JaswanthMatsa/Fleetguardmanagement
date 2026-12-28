@@ -7,7 +7,7 @@ const PLATE = process.env.PLATE || 'MH-12-PQ-4510';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   // Stand-in for the device's voices, which a test browser does not have.
   await page.addInitScript(() => {
-    localStorage.setItem('lang', 'hi');
+    localStorage.setItem('voiceLang', 'hi');
     window.spoken = [];
     window.SpeechSynthesisUtterance = function (text) { this.text = text; };
     Object.defineProperty(window, 'speechSynthesis', { value: { speaking: false, cancel() {}, getVoices: () => [{ lang: 'hi-IN' }], speak: (u) => window.spoken.push(u.text), addEventListener() {}, removeEventListener() {} } });

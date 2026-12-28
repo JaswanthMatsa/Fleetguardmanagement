@@ -2,18 +2,28 @@
 
 FleetGuard watches over truck drivers. A rule-based safety engine warns a driver before they fall asleep. Small, explainable models score risk, and a copilot answers questions with sources. It runs for free on Cloudflare Pages and Render.
 
-> **What is real and what is not.** Alerts come from fixed rules, never from a model. The live risk score is trained on **simulated** labels. The drowsiness study uses **58 real people**, and the brake failure model learned from **60,000 real Scania truck records**, though FleetGuard's own demo trucks only replay that data. [docs/EXPERIMENTAL_RESULTS.md](docs/EXPERIMENTAL_RESULTS.md) has every number, including the ones that are not flattering.
+> **What is real and what is not.** Alerts come from rules, never from a language model. The fatigue watch was tested on **58 real people** at home, not on drivers. The live risk score learned from **simulated** labels. The brake model learned from **60,000 real Scania truck records**, but FleetGuard's own trucks only replay that data as an example. [docs/EXPERIMENTAL_RESULTS.md](docs/EXPERIMENTAL_RESULTS.md) has every number, including the ones that are not flattering.
 
 ## What it includes
 
-- **Home:** the state of the fleet in one sentence, a clay model with one truck per real vehicle, key figures, and the path from a reading to advice.
-- **Guard Buddy:** a 3D helper who watches the pointer, thinks when the copilot thinks, and jumps when a driver is in danger. Click for tips, shortcuts and questions.
-- **Diagnostics:** risk per vehicle with exact SHAP values, a PDF report, and the full evidence for each model: baselines, intervals, confusion matrices, ROC curves, ablations and limits.
-- **Copilot:** answers from manuals, FleetGuard's rules and your fleet's own records. Each sentence links to its source and similarity score. Off-topic questions are refused.
-- **Live tracking:** road routes, zones, 10 readings a second, demo playback, and GPS from your own device.
-- **Safety engine:** slow-building fatigue, a time-to-limit forecast, alerts that wait out a swerve, and a recovery window.
-- **Camera worker:** MediaPipe face tracking with an eye model tested on real people. It runs on a computer with a webcam, not on the free server.
-- **Incidents, trips, roles, fit check, co-driver, wrist band, and a driver's phone app.**
+- **Fatigue watch (the research core, "Alarm Budget"):** learns how each driver usually blinks and warns when blinks slow down. The manager chooses how often an alert driver may be disturbed, and the threshold follows from a proof, not from guesswork. Under **Settings, Fatigue warnings**.
+- **Home, Live, Vehicle check, Incidents, Trips, Drivers:** plain words first, details behind "What lowers it" and "Why this score".
+- **Guard Buddy:** a 3D helper that understands and speaks **Hindi, English and Hinglish**. Fleet questions are answered from live data; other questions from the guides, with sources.
+- **Seven languages:** English, हिन्दी, ਪੰਜਾਬੀ, বাংলা, मराठी, தமிழ், తెలుగు. The driver's screen adds ಕನ್ನಡ.
+- **Research page** (flask icon): the studies, baselines, ablations, limits and the simulator. In English only.
+- **Safety engine, camera worker, trips, zones, roles, fit check, co-driver, wrist band and a driver's phone app.**
+
+### Languages
+
+Every phrase is one line in `frontend/src/i18n/phrases.txt`, so a translator needs no code. The translations have **not been checked by native speakers**; please have them reviewed before real use. Names, places, guides and PDF reports stay in English or as they were typed.
+
+### Buddy's voice
+
+Speaking and listening use the browser, so they are free. Buddy answers in the language of the question, or in the one you pick. The speaker button mutes it, and the choice is remembered.
+
+- Hindi speech needs a Hindi voice on the device. Android and Chrome usually have one; on Windows add it under Settings, Time and language, Speech.
+- The microphone works in Chrome, Edge and Safari, and only over HTTPS or on localhost. **Chrome sends the recording to Google** to turn it into text. It listens only after you press the button.
+- Without an LLM key, Hindi answers come from a prepared Hindi digest of the guides (`ml/knowledge/hindi.txt`).
 
 ## Architecture
 
@@ -164,6 +174,7 @@ python ml/experiments/run_all.py risk_simulation    # or just one
 
 | Study | Script | Data |
 |---|---|---|
+| **E, Alarm Budget (main)** | `alarm_budget.py` | UTA-RLDD, 58 people |
 | A, live risk score | `risk_simulation.py` | Simulated |
 | B, drowsiness | `drowsiness.py` | UTA-RLDD blink features, downloaded from the authors' repository |
 | C, brake failure | `maintenance_aps.py` | Scania APS, downloaded from UCI |
@@ -218,6 +229,7 @@ The Express server mounts these route groups:
 | `/api/safety` and `/api/events` | Safety events, incident status updates (`PATCH /:id`), and CSV export (`GET /export`) |
 | `/api/adas` | ADAS status, camera controls, stream, and simulation hooks |
 | `/api/risk` | Risk evaluation and latest predictions |
+| `/api/settings/alarm` | How often the fatigue watch may disturb an alert driver |
 | `/api/ai` | `POST /copilot`, `GET /vehicles/:id/diagnostics`, `GET /vehicles/:id/report` (PDF), `GET /research`, `GET /status` |
 | `/api/analytics` | Fleet KPI and trend summaries |
 | `/api/telemetry/ingest` | Real GPS / OBD-II / CAN readings (device token or staff) |
@@ -320,17 +332,15 @@ Databases created before this feature need one `npx prisma db push` in `backend/
 
 ## Learning each driver
 
-The camera times every blink. After 60 blinks FleetGuard knows how long this driver's usually last. When the last 30 are clearly longer, a gentle warning starts and the co-driver asks. It never sounds the alarm by itself, and never learns from a driver whose fit check said "Tired". **Live** shows the state; the arrow beside it starts learning again, for example when someone else sits in for the demo.
+The camera times every blink. After 60 blinks FleetGuard knows how long this driver's usually last. Every two blinks it compares the last 30 with that. When they are clearly longer, a gentle warning starts and the co-driver asks. It never sounds the alarm by itself, and never learns from a driver whose fit check said "Tired". The arrow beside the camera starts learning again.
 
-Tested on the blinks of 58 people (UTA-RLDD), over the same viewing time per person:
-
-| State | People warned |
+| Setting | False alerts an hour in an alert driver, at most, on average |
 |---|---|
-| Drowsy | 49% |
-| Low vigilance | 37% |
-| Alert (false warning) | 9% |
+| Quiet | 1.3 |
+| Balanced | 2.2 |
+| Early | 4.5 |
 
-So it catches about half, which is why it asks a question and does no more. People sat at home, and part of the gap may come from comparing different recordings. Reproduce with `python ml/src/test_usual.py`; full numbers: [ml/USUAL_BLINK_RESULTS.json](ml/USUAL_BLINK_RESULTS.json). It has not been tested on drivers.
+These limits hold for new people like the 58 in the study, who sat at home. **Recalibrate with your own alert drivers before relying on them.** Demo trucks have no camera, so their blinks are simulated and say so. Databases created before this feature need one `npx prisma db push` in `backend/`; hosted ones update themselves.
 
 ## Safe stop
 

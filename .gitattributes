@@ -1,3 +1,5 @@
 # The container runs this on Linux, whatever computer it was checked out on
 *.sh text eol=lf
+phrases.txt text eol=lf
+hindi.txt text eol=lf
 Dockerfile text eol=lf

@@ -16,7 +16,7 @@ const load = async (l: Lang) => {
   const col = COLUMNS.indexOf(l);
   if (col < 0) return new Map<string, string>();
   const { default: raw } = await import('../i18n/phrases.txt?raw');
-  return new Map(raw.split('\n').filter((x) => x.includes(' | ') && x[0] !== '#').map((x) => { const p = x.split(' | '); return [p[0].trim(), p[col + 1]?.trim() || p[0].trim()]; }));
+  return new Map(raw.split(/\r?\n/).filter((x) => x.includes(' | ') && x[0] !== '#').map((x) => { const p = x.split(' | '); return [p[0].trim(), p[col + 1]?.trim() || p[0].trim()]; }));
 };
 const fonts = (l: Lang) => ({ hi: () => import('@fontsource-variable/noto-sans-devanagari'), mr: () => import('@fontsource-variable/noto-sans-devanagari'), pa: () => import('@fontsource-variable/noto-sans-gurmukhi'), bn: () => import('@fontsource-variable/noto-sans-bengali'), ta: () => import('@fontsource-variable/noto-sans-tamil'), te: () => import('@fontsource-variable/noto-sans-telugu') } as Partial<Record<Lang, () => Promise<unknown>>>)[l]?.();
 

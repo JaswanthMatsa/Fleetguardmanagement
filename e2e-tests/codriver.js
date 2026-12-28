@@ -40,7 +40,7 @@ const check = (n, ok) => { if (!ok) failed++; console.log(ok ? 'PASS ' : 'FAIL '
     await cab.locator('main p[role=status]').tap();
     await question.waitFor({ state: 'hidden', timeout: 3000 });
     check('tap answers the question', true);
-    await admin.waitForSelector('section:has(h2:text-is("Response")) >> text=/Answered in/', { timeout: 5000 });
+    await admin.waitForSelector('section:has(h2:text-is("Response")) >> text=Driver answered', { timeout: 5000 });
     check('manager sees the answer', true);
     await cab.waitForSelector('text=Pull over', { timeout: 30000 });
     check('answer does not stop the real alarm', true);
@@ -65,7 +65,7 @@ const check = (n, ok) => { if (!ok) failed++; console.log(ok ? 'PASS ' : 'FAIL '
     await shot(cab, 'fit-result');
     check(`fit check: ready, ${await cab.locator('text=/\\d+ ms/').first().innerText()}`, true);
     await admin.goto(`${URL}/drivers`);
-    await admin.waitForSelector('text=/Ready · \\d+ ms/');
+    await admin.waitForSelector('text=/^Ready$/');
     check('manager sees the fit check', true); await shot(admin, 'drivers');
   }
   if (parts.includes('miss')) {

@@ -6,10 +6,11 @@ This file is written by `ml/experiments/report.py` from the JSON files in `ml/ex
 
 | Study | Question | Data | What it can support in a paper |
 |---|---|---|---|
+| **E, the main contribution** | Can a fatigue alarm promise a false-alarm rate to a driver it has never seen? | **Real**, 58 people (UTA-RLDD) | The central claim, with a proof, baselines and ablations. |
 | A | Can the live risk model recover a known risk function? | **Simulated** | A method check. Not evidence about crashes. |
 | B | Can blinks reveal drowsiness in a person never seen before? | **Real**, 58 people (UTA-RLDD) | A real result, with a known confound that the controls expose. |
 | C | Can sensors predict air pressure system failure? | **Real**, 76,000 truck records (Scania, UCI) | A real benchmark with a published test set and cost rule. |
-| D | Does retrieval find the right passage, and refuse when it should? | 74 questions written by this project | A small internal check. Outside users would score lower. |
+| D | Does retrieval find the right passage in English and Hindi, and refuse when it should? | 104 questions written by this project | A small internal check. Outside users would score lower. |
 
 ## System
 
@@ -33,6 +34,169 @@ telemetry, camera, wrist band
 
 - **Why LightGBM:** it handles missing sensors by itself, scores one row in under a millisecond, and gives exact Shapley values without the `shap` package at run time.
 - **Why LSA vectors and not a neural embedder:** the free server has 512 MB. LSA is fitted on the knowledge base at start-up and needs only NumPy. The cost is weaker handling of paraphrases, which study D makes visible.
+
+## Study E, the main contribution: Alarm Budget
+
+### 1. What exists
+
+| Work | What it offers | What it does not |
+|---|---|---|
+| Commercial cameras: [Samsara](https://www.samsara.com/guides/fleet-safety/best-dash-cams-for-safety), Motive, Netradyne, Lytx | Many fatigue signs, in-cab alerts, coaching. Samsara lists over 17 signs. | We found no published false-alarm rate or guarantee. The sources are mostly marketing pages, so this is "not found", not "does not exist". |
+| Drowsiness papers, for example on UTA-RLDD ([Ghoddoosian et al.](https://arxiv.org/abs/1904.07312)) and [personal calibration](https://www.mdpi.com/2078-2489/16/4/294) | Accuracy or AUC per video or window | No promise about how often a new driver is disturbed |
+| [Survey of driver monitoring, 2026](https://link.springer.com/article/10.1007/s10462-026-11505-w) and [TRL report PPR2068, 2025](https://www.trl.co.uk/uploads/trl/documents/PPR2068-Driver-Fatigue-and-Attention-Monitoring_1.pdf) | Ask for false alarms **per hour**; TRL lists about 0.5 an hour for drowsiness | Give targets, not a method that meets them for unseen drivers |
+| [Giudici and Vilone, 2024](https://ceur-ws.org/Vol-3793/paper_8.pdf) (read in full) | Confidence for single frames of a microsleep detector | Mentions conformal prediction only as related work; no alarm rate |
+| [Conformal risk control](https://arxiv.org/abs/2208.02814) | Bounds the expected value of any loss that is monotone in the threshold | An alarm counter is not guaranteed to be monotone, and drivers and trips are not its subject |
+| [Luo et al.](https://arxiv.org/abs/2109.14082) | Bounds **missed** alerts of a warning system | The false-alarm side is only measured |
+| [Robot failure detection](https://arxiv.org/abs/2603.06987) | Bounds false alarms per run, using the highest score of the run | A promise per run weakens as runs get longer than the calibration footage |
+| [Hierarchical conformal prediction](https://arxiv.org/abs/2306.06342) | Handles repeated measurements within groups | Prediction sets, not alarms over time |
+
+Most entries were read as abstracts or search extracts. **Read the full papers and repeat the search before submitting.** One search summary turned out to be wrong when we opened the paper.
+
+### 2. The gap
+
+We found no fatigue alarm that promises a **driver it has never seen** at most a chosen rate of false alarms **per amount of driving**. Three things stand in the way: blinks of one driver depend on each other, trips are far longer than calibration footage, and alarm counts need not fall when the threshold rises.
+
+### 3. Method
+
+A look `t` turns the last 30 blinks into evidence `e_t`, the log-odds of drowsiness from a small model. There is one look every 2 blinks. Ten looks form a block, about 80 seconds at 15 blinks a minute. Inside a block evidence adds up, and **every block starts from zero**:
+
+```text
+S_t = max(0, gamma * S_(t-1) + e_t - kappa),   S = 0 at the start of each block
+M_ij = highest S in block j of driver i        block j alarms when M_ij >= lambda
+L_i(lambda) = (1 / J_i) * sum over j of 1[M_ij >= lambda]        share of driver i's alert blocks that alarm
+lambda_hat = smallest lambda on a finite grid with (L_1(lambda) + ... + L_n(lambda) + 1) / (n + 1) <= beta
+```
+
+**Proposition 1 (new drivers).** If the alert recordings of the n calibration drivers and of a new driver are exchangeable, and the evidence model was trained on other people, then the expected share of the new driver's alert blocks that alarm is at most beta.
+*Proof.* `L_i` lies in [0, 1]. It cannot rise with lambda, because each indicator `1[M_ij >= lambda]` cannot. The drivers' losses are exchangeable because each depends on one driver only. The conformal risk control theorem then applies with bound 1. Nothing was assumed about blinks or blocks within a driver. ∎
+
+**Proposition 2 (longer trips).** Let a trip have K alert blocks, each with a chance of alarming of at most beta on average over drivers. Then the expected number of false alarms is at most K * beta, for every K.
+*Proof.* Linearity of expectation; the blocks need not be independent. ∎ The chance of *any* false alarm still grows with K. That is why a promise per trip cannot last, and a promise per block can. The condition in Proposition 2 is an assumption: later blocks of a long trip must behave like the blocks that were calibrated on.
+
+**Proposition 3 (people needed).** No threshold passes the rule unless n >= 1 / beta - 1.
+
+| Budget per block | False alarms an hour, at most | Alert drivers needed |
+|---|---|---|
+| 0.2 | 9.0 | 4 |
+| 0.1 | 4.5 | 9 |
+| 0.05 | 2.25 | 19 |
+| 0.02 | 0.9 | 49 |
+| 0.01 | 0.45 | 99 |
+
+So these 58 people can certify at best about 0.8 an hour. TRL's 0.5 an hour would need 89 alert drivers.
+
+**What is new.** The conformal theorem is not. New, as far as we found, are the block restart, which makes an accumulating alarm exactly monotone and turns the promise into a rate, and the use of whole drivers as the exchangeable unit for a fatigue alarm.
+
+### 4. Protocol
+
+400 random splits of people: 26 train, 20 calibrate, 12 test. All methods share the same evidence, blocks and test people. Only the threshold rule differs. Features and the evidence model are those of study B. `gamma` and `kappa` are chosen inside the training people. The ± is twice the Monte Carlo error over splits; it does not cover the choice of these 58 people.
+
+### 5. Results
+
+**Budget 5% of alert blocks**
+
+| Method | False alarms | Over budget? | Alert drivers disturbed | Drowsy blocks caught | Drowsy people caught | Same, equal viewing time | Low-vigilance people | Blinks to alarm |
+|---|---|---|---|---|---|---|---|---|
+| Tuned on the training drivers | 8.6% ± 0.9% | **yes** | 16.9% | 71.1% | 81.8% | 71.8% | 61.5% | 20 |
+| Tuned on held-out drivers | 6.2% ± 0.7% | **yes** | 12.6% | 64.5% | 75.1% | 64.8% | 55.8% | 20 |
+| Conformal, blocks as the unit | 3.3% ± 0.5% | no | 7.7% | 56.3% | 66.7% | 55.8% | 48.4% | 20 |
+| Conformal, one score per recording | 1.7% ± 0.4% | no | 4.2% | 42.0% | 51.2% | 41.4% | 34.6% | 20 |
+| Alarm Budget (ours) | 1.7% ± 0.4% | no | 4.2% | 41.6% | 50.6% | 41.1% | 34.5% | 20 |
+
+**Budget 10% of alert blocks**
+
+| Method | False alarms | Over budget? | Alert drivers disturbed | Drowsy blocks caught | Drowsy people caught | Same, equal viewing time | Low-vigilance people | Blinks to alarm |
+|---|---|---|---|---|---|---|---|---|
+| Tuned on the training drivers | 14.6% ± 1.1% | **yes** | 24.8% | 79.0% | 88.1% | 80.0% | 69.2% | 20 |
+| Tuned on held-out drivers | 10.5% ± 1.0% | no | 19.2% | 72.3% | 82.7% | 73.6% | 63.4% | 20 |
+| Conformal, blocks as the unit | 7.0% ± 0.7% | no | 14.2% | 67.1% | 78.3% | 67.8% | 58.2% | 20 |
+| Conformal, one score per recording | 4.0% ± 0.6% | no | 9.1% | 59.0% | 69.4% | 58.9% | 51.0% | 20 |
+| Alarm Budget (ours) | 6.7% ± 0.8% | no | 13.4% | 65.5% | 76.2% | 66.0% | 56.5% | 20 |
+
+**Budget 20% of alert blocks**
+
+| Method | False alarms | Over budget? | Alert drivers disturbed | Drowsy blocks caught | Drowsy people caught | Same, equal viewing time | Low-vigilance people | Blinks to alarm |
+|---|---|---|---|---|---|---|---|---|
+| Tuned on the training drivers | 21.9% ± 1.3% | **yes** | 32.4% | 83.6% | 90.5% | 85.6% | 75.7% | 20 |
+| Tuned on held-out drivers | 17.2% ± 1.1% | no | 27.3% | 80.6% | 88.8% | 82.1% | 72.0% | 20 |
+| Conformal, blocks as the unit | 13.7% ± 1.1% | no | 23.3% | 77.2% | 86.6% | 78.6% | 68.3% | 20 |
+| Conformal, one score per recording | 10.1% ± 1.0% | no | 18.5% | 71.3% | 81.8% | 72.5% | 62.7% | 20 |
+| Alarm Budget (ours) | 14.7% ± 1.1% | no | 24.5% | 78.3% | 87.2% | 79.6% | 69.6% | 20 |
+
+**Budget 30% of alert blocks**
+
+| Method | False alarms | Over budget? | Alert drivers disturbed | Drowsy blocks caught | Drowsy people caught | Same, equal viewing time | Low-vigilance people | Blinks to alarm |
+|---|---|---|---|---|---|---|---|---|
+| Tuned on the training drivers | 22.8% ± 1.3% | no | 33.2% | 84.0% | 90.6% | 86.0% | 76.1% | 20 |
+| Tuned on held-out drivers | 20.9% ± 1.2% | no | 31.4% | 83.3% | 90.4% | 85.2% | 75.1% | 20 |
+| Conformal, blocks as the unit | 18.4% ± 1.2% | no | 29.0% | 81.6% | 89.5% | 83.3% | 73.2% | 20 |
+| Conformal, one score per recording | 15.7% ± 1.1% | no | 25.6% | 78.8% | 87.6% | 80.3% | 70.3% | 20 |
+| Alarm Budget (ours) | 19.9% ± 1.2% | no | 30.2% | 82.6% | 90.0% | 84.4% | 74.4% | 20 |
+
+**Fixed rules, no budget**
+
+| Method | False alarms | Over budget? | Alert drivers disturbed | Drowsy blocks caught | Drowsy people caught | Same, equal viewing time | Low-vigilance people | Blinks to alarm |
+|---|---|---|---|---|---|---|---|---|
+| Fixed 0.5 probability | 24.0% ± 1.3% | n/a | 34.6% | 84.9% | 91.2% | 87.0% | 77.2% | 20 |
+| Blink-length rule used before | 2.5% ± 0.3% | n/a | 6.6% | 45.8% | 61.3% | 51.0% | 50.6% | 20 |
+
+**Longer trips.** Each method is judged by its own promise at a budget of 10%.
+
+| Method | Its promise | 1 blocks | 2 blocks | 4 blocks | 8 blocks | 12 blocks |
+|---|---|---|---|---|---|---|
+| Conformal, one score per recording | at most 10% of trips have a false alarm | 2.2% | 8.4% | 11.9% | 11.5% | 35.6% |
+| Alarm Budget (ours) | at most 10% of blocks have a false alarm | 4.0% | 9.6% | 6.9% | 6.4% | 9.4% |
+
+People with that many alert blocks: 1: 58, 2: 26, 4: 13, 8: 5, 12: 4. The last columns rest on very few people.
+
+**What this means**
+
+- At a 5% budget, tuning on known drivers gives new drivers 8.6%. Alarm Budget gives 1.7%.
+- **The promise has a price.** At that budget Alarm Budget catches 50.6% of drowsy people; the rule that breaks the budget catches 81.8%.
+- The promise per recording breaks as trips grow: 35.6% instead of 10%. At the 10% budget ours stays at or under 9.6%. At the 20% budget it reaches 22.3% for the longest recordings, seen in 4 people. The promise is an average over all drivers, not over the few with long recordings.
+- Treating blocks as independent has no guarantee, yet it stayed inside the budget here and at 5% caught more. On other data it may not.
+
+**Ablation at a 10% budget**
+
+| Method | False alarms | Over budget? | Alert drivers disturbed | Drowsy blocks caught | Drowsy people caught | Same, equal viewing time | Low-vigilance people | Blinks to alarm |
+|---|---|---|---|---|---|---|---|---|
+| Alarm Budget (ours) | 6.7% ± 0.8% | no | 13.4% | 65.5% | 76.2% | 66.0% | 56.5% | 20 |
+| No accumulation | 6.6% ± 0.8% | no | 12.8% | 65.6% | 75.8% | 66.4% | 56.5% | 20 |
+| Blocks half as long | 2.9% ± 0.6% | no | 4.5% | 39.4% | 51.7% | 40.6% | 35.4% | 10 |
+| Blocks twice as long | 7.7% ± 0.6% | no | 21.0% | 80.5% | 86.3% | 80.1% | 66.1% | 40 |
+| LightGBM evidence | 6.8% ± 0.7% | no | 13.8% | 76.5% | 82.2% | 78.1% | 72.8% | 20 |
+| Without trend features | 6.5% ± 0.8% | no | 12.5% | 65.7% | 75.3% | 65.8% | 57.0% | 20 |
+| Blink length only (camera version) | 7.1% ± 0.7% | no | 13.9% | 59.4% | 74.2% | 63.0% | 56.7% | 20 |
+| Average blink length, no model | 8.5% ± 0.7% | no | 17.0% | 58.3% | 74.4% | 59.6% | 58.8% | 20 |
+
+- Adding up evidence inside a block (`gamma`, `kappa`) brings **no measurable gain**. The simpler alarm without it is just as good.
+- LightGBM evidence catches somewhat more than logistic regression at the same rate.
+- The restart is needed for the proof. In this data an alarm counter without it was non-monotone for 0.0% of drivers, so its value here is the guarantee, not a visible repair.
+- One look costs 0.34 microseconds after the features.
+
+### 6. A version that failed
+
+The first version had no restart. It bounded a capped rate of alarms per 100 blinks and was also meant to be independent of trip length. Calibrated on the first 40 blinks with a budget of 0.2, it reached about 0.42 on recordings of 240 blinks, as badly as the per-recording method. The cap hid alarms in short recordings, and a total that starts empty makes short footage look safe. The block design replaced it. It was designed after seeing that result on the same 58 people, so confirm it on new data.
+
+### 7. What runs in the app
+
+The camera measures only blink length today, and there the ablation shows no loss from using a plain average instead of a learned model. The app therefore uses `e_t` = average of the last 30 blinks in standard deviations above the driver's own usual, `gamma = kappa = 0`, certified on all 58 people:
+
+| Setting | Budget per block | False alerts an hour, at most, on average | Threshold |
+|---|---|---|---|
+| quiet | 0.03 | 1.3 | 1.1361 |
+| balanced | 0.05 | 2.2 | 0.8036 |
+| early | 0.1 | 4.5 | 0.5304 |
+
+The manager picks the setting in plain words under **Settings**. It can only start a gentle warning, never the siren. Code: `ml/fleetguard_ml/alarm_budget.py`, `backend/src/services/blink.service.ts`.
+
+**Limits**
+
+- People sat at home; nobody was driving.
+- Each person's usual comes from the alert recording, so catching drowsy recordings is optimistic. The false-alarm results do not use the drowsy recordings.
+- The promise is an average over new drivers who resemble the calibration group. It is not a promise for each single driver.
+- Most alert recordings are short, so trips of hours have not been observed.
+- The version in the app was chosen after seeing the ablation, and it was calibrated on published blink measurements, not on FleetGuard's own camera. It must be recalibrated on real drivers before anyone relies on the promise.
 
 ## Study A: the live risk score
 
@@ -239,7 +403,7 @@ Bigger windows reach a higher Recall@5 partly because each one covers more secti
 | 48 | 0.793 | 0.931 | 0.871 |
 | 64 | 0.759 | 0.966 | 0.838 |
 
-**Refusal.** With the threshold at 0.25, 83% of real questions were answered and 100% of off-topic questions were refused. One search takes 0.32 ms (95% under 0.40 ms), using faiss IndexFlatIP.
+**Refusal.** With the threshold at 0.25, 83% of real questions were answered and 100% of off-topic questions were refused. One search takes 0.31 ms (95% under 0.55 ms), using faiss IndexFlatIP.
 
 **Misses in the top 3**
 
@@ -250,6 +414,15 @@ Bigger windows reach a higher Recall@5 partly because each one covers more secti
 | How often should the oil be changed? | MAN-07#service-intervals | MAN-03#hard-starting-in-the-morning |
 | Can the wristband trigger an alarm by itself? | POL-03#wrist-band | INC-02#cause-and-lessons |
 
+**Hindi and Hinglish.** Hindi and Hinglish questions, written after the word list was fixed. Even positions may be used to improve the word list, odd positions only test it. A word list turns the question into English search words; answers come from a Hindi digest of each section.
+
+| Questions | Count | Recall@1 | Recall@3 | Recall@5 | 95% interval | Answered |
+|---|---|---|---|---|---|---|
+| dev | 12 | 0.500 | 1.000 | 1.000 | 1.000 to 1.000 | 0.750 |
+| test | 12 | 0.583 | 0.917 | 0.917 | 0.750 to 1.000 | 1.000 |
+
+Without the word list, Recall@5 on the test half is 0.000. The language was recognised for 100% of all questions, and 100% of 6 off-topic Hindi questions were refused.
+
 **Limits**
 
 - Small corpus and question set, both written by this project.
@@ -257,7 +430,8 @@ Bigger windows reach a higher Recall@5 partly because each one covers more secti
 
 ## What is still missing for a journal paper
 
-1. **Real accident or near-miss outcomes** for the live risk score. Until then, study A is a method check only.
-2. **Drowsiness while driving**, with a baseline taken from a separate recording, to remove the confound in study B.
-3. **Outside questions and a second annotator** for study D, and a rating of answer quality with a real LLM key (faithfulness, usefulness).
-4. **Tests of the alert rules with drivers**, with ethics approval. The safety engine's limits are starting points.
+1. **A second, larger group of alert drivers** for study E, recorded while driving for hours and with the app's own camera: 89 people for 0.5 false alarms an hour. This is the most important gap.
+2. **Real accident or near-miss outcomes** for the live risk score. Until then, study A is a method check only.
+3. **Drowsiness while driving**, with a baseline taken from a separate recording, to remove the confound in study B.
+4. **Outside questions and a second annotator** for study D, and a rating of answer quality with a real LLM key (faithfulness, usefulness).
+5. **Tests of the alert rules with drivers**, with ethics approval. The safety engine's limits are starting points.

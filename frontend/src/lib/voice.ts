@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { setLang } from './i18n';
 
 export const LANGS = [['en', 'English'], ['hi', 'हिन्दी'], ['bn', 'বাংলা'], ['mr', 'मराठी'], ['pa', 'ਪੰਜਾਬੀ'], ['te', 'తెలుగు'], ['ta', 'தமிழ்'], ['kn', 'ಕನ್ನಡ']] as const;
 type Lang = (typeof LANGS)[number][0];
@@ -20,8 +19,9 @@ export const PHRASES: Record<Lang, Phrases> = {
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
 const voiceFor = (lang: string) => synth?.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
 
-export const getLang = (): Lang => { const l = localStorage.getItem('lang') as Lang; return l in PHRASES ? l : 'en'; };
-export const saveLang = (l: string) => { localStorage.setItem('lang', l); void setLang(l); };
+/** Language of spoken alerts. It follows the interface until another one is picked, and picking one never disturbs a running trip or demo. */
+export const getLang = (): Lang => { const l = (localStorage.getItem('voiceLang') ?? localStorage.getItem('lang')) as Lang; return l in PHRASES ? l : 'en'; };
+export const saveLang = (l: string) => localStorage.setItem('voiceLang', l);
 export const speaking = () => !!synth?.speaking;
 
 /** Uses the device's own voice. Stays silent if it has none for the language; the beep still sounds. */
