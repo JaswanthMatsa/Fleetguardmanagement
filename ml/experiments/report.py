@@ -27,6 +27,7 @@ def bullets(items):
 
 
 risk, blinks, aps, rag, budget = map(load, ("risk_simulation", "drowsiness", "maintenance_aps", "rag", "alarm_budget"))
+forecast, robust, served, behaviour, policy = map(load, ("fatigue_forecast", "forecast_robustness", "served_forecast", "driving_behaviour", "alarm_policy"))
 out = ["""# Experimental results
 
 This file is written by `ml/experiments/report.py` from the JSON files in `ml/experiments/results/`. Do not edit it by hand. To repeat everything: `pip install -r ml/requirements-train.txt`, then `python ml/experiments/run_all.py`. Every script uses seed 42.
@@ -40,6 +41,11 @@ This file is written by `ml/experiments/report.py` from the JSON files in `ml/ex
 | B | Can blinks reveal drowsiness in a person never seen before? | **Real**, 58 people (UTA-RLDD) | A real result, with a known confound that the controls expose. |
 | C | Can sensors predict air pressure system failure? | **Real**, 76,000 truck records (Scania, UCI) | A real benchmark with a published test set and cost rule. |
 | D | Does retrieval find the right passage in English and Hindi, and refuse when it should? | 104 questions written by this project | A small internal check. Outside users would score lower. |
+| F | How early can a microsleep be seen coming, and which model family sees it earliest? | **Simulated** fleet, 60 drivers, 1,200 driving hours | A method comparison on a published alertness model. Not evidence about real drivers. |
+| G | Which alarm policy turns that forecast into the fewest useless warnings? | Study F's scores | A policy comparison. The ordering may differ on real drivers. |
+| H | Can unusual driving be spotted without being told what to look for? | **Simulated** | A detector comparison, including where each one is blind. |
+
+Studies F, G and H run on a simulation built from published human data: alertness follows the Three Process Model with the parameters of Ingre et al. (2014), and the sensor responses follow the direction and rough size reported in driving studies. That makes the simulation a fair test bench for methods, and no evidence at all about road safety.
 """]
 out.append("""## System
 
@@ -310,6 +316,147 @@ Without the word list, Recall@5 on the test half is {f3(rag['hindi']['without_wo
 {bullets(rag['limits'])}
 """)
 
+
+def forecast_rows(rows):
+    head = ["Model", "ROC AUC", "Across folds", "PR AUC", "Brier", "Calibration error", "False alarms an hour", "Microsleeps missed", "Warning time", "Repeat warnings", "Fit time"]
+    return table(head, [[m["model"], f3(m["roc_auc"]), rng(m.get("roc_auc_across_folds")), f3(m["pr_auc"]), f3(m["brier"]), f3(m["ece"]),
+                         f3(m["alarms"]["false_alarms_per_hour"]), f3(m["alarms"]["missed_rate"]),
+                         "n/a" if m["alarms"]["median_lead_s"] is None else f"{m['alarms']['median_lead_s']:.0f} s",
+                         f3(m["alarms"]["redundant_per_event"]), f"{m['fit_seconds']:.0f} s"] for m in rows])
+
+
+if forecast:
+    d = forecast["data"]
+    out.append(f"""## Study F: seeing a microsleep coming
+
+**Question.** Given two minutes of camera and vehicle readings, will this driver's eyes close for a second or more within the next 30, 60 or 120 seconds?
+
+**Data.** {d["drivers"]} simulated drivers, {d["decisions"]:,} decisions, one every five seconds. A microsleep is drawn at random from hidden sleepiness, so no model can recover the label by inverting its own inputs. Share of decisions followed by one: """ + ", ".join(f"{k} {v:.3f}" for k, v in d["event_rate"].items()) + f""".
+
+**Protocol.** {forecast["protocol"]["outer"]}, so no test driver was ever trained on. Hyper-parameters: {forecast["protocol"]["tuning"]}. Probabilities are calibrated on drivers held out from fitting. The alarm threshold is {forecast["protocol"]["alarm_threshold"]}; what the table reports is what the other half of the drivers then got. One alarm covers the five minutes after it, so a single stretch of warning counts once.
+""")
+    for h, rows in forecast["horizons"].items():
+        out.append(f"""### {h} ahead
+
+{forecast_rows(rows)}
+""")
+    best = max(forecast["horizons"]["60s"], key=lambda m: m["roc_auc"] or 0)
+    out.append(f"""**What this means**
+
+- At one minute ahead the best family is {best["model"]} at {f3(best["roc_auc"])} ROC AUC. The fold-to-fold interval shows how much that depends on which drivers are tested.
+- Ranking well is not the same as warning well. Read the last four columns together: at about two false alarms an hour, a large share of microsleeps still goes unwarned.
+- The two sequence models see a strip of twelve decisions, the others a single row. Whether that extra history pays for itself is visible in the same table.
+
+**Limits**
+
+{bullets(forecast["limits"])}
+""")
+
+if robust:
+    out.append(f"""## Study F2: what the forecast is worth when things are not ideal
+
+All rows are the same LightGBM, retrained and scored by grouped cross-validation at the {robust["data"]["horizon_s"]} second horizon.
+
+**Which parts carry it**
+
+{table(["Features", "Count", "ROC AUC", "PR AUC", "Brier", "False alarms an hour", "Microsleeps missed", "Warning time"],
+       [[a["features"], a["count"], f3(a["roc_auc"]), f3(a["pr_auc"]), f3(a["brier"]), f3(a["false_alarms_per_hour"]), f3(a["missed_rate"]),
+         "n/a" if a["median_lead_s"] is None else f"{a['median_lead_s']:.0f} s"] for a in robust["ablation"]])}
+
+**A broken or noisy sensor.** One model trained on clean readings, then shown faulty ones from drivers it has never seen, which is what a deployed system faces.
+
+{table(["Condition", "Window the camera saw", "Features unusable", "ROC AUC", "False alarms an hour", "Microsleeps missed"],
+       [[b["condition"], f"{b['window_seen'] * 100:.0f}%", f"{b['features_missing'] * 100:.0f}%", f3(b["roc_auc"]), f3(b["false_alarms_per_hour"]), f3(b["missed_rate"])] for b in robust["robustness"]])}
+
+**When is it worth listening to?** The same model again, as the camera is taken away. The vehicle sensors stay perfect throughout.
+
+{table(["Condition", "Window the camera saw", "Camera features unusable", "ROC AUC, every sensor", "ROC AUC, the app's sensors", "PR AUC, the app's sensors"],
+       [[x["condition"], f"{x['window_seen'] * 100:.0f}%", f"{x['camera_features_unusable'] * 100:.0f}%", f3(x["roc_auc_every_sensor"]), f3(x["roc_auc_app_sensors"]), f3(x["pr_auc_app_sensors"])] for x in robust["sufficiency"]])}
+
+Losing the camera is not a graceful degradation. A fully instrumented truck keeps some warning from how the vehicle is being driven, chiefly how the lane position wanders. The app has no lane camera, and on its sensors alone the forecast falls to chance, with precision-recall at the event rate of {robust["sufficiency"][-1]["event_rate"]:.3f} — it is guessing. That is why the live model says "not sure" rather than printing a number when the camera has seen too little, and it is the strongest argument for fitting a lane camera if this is ever taken further.
+
+**Another fleet entirely.** The whole simulation repeated with different seeds: different drivers, roads and weather.
+
+{table(["Seed", "ROC AUC", "PR AUC", "False alarms an hour", "Microsleeps missed"],
+       [[s["seed"], f3(s["roc_auc"]), f3(s["pr_auc"]), f3(s["false_alarms_per_hour"]), f3(s["missed_rate"])] for s in robust["other_seeds"]])}
+
+**Limits**
+
+{bullets(robust["limits"])}
+""")
+
+if served:
+    c = served["cross_validated"]
+    out.append(f"""### What the app runs
+
+The app has no lane camera and no fuel meter, so the served model is trained on the {served["data"]["features"]} features it can really fill: {", ".join(served["data"]["channels"])}. Measured the same way, on drivers it has never seen:
+
+{table(["ROC AUC", "PR AUC", "Brier", "Calibration error", "False alarms an hour", "Microsleeps missed", "Warning time"],
+       [[f3(c["roc_auc"]), f3(c["pr_auc"]), f3(c["brier"]), f3(c["ece"]), f3(c["false_alarms_per_hour"]), f3(c["missed_rate"]),
+         "n/a" if c["median_lead_s"] is None else f"{c['median_lead_s']:.0f} s"]])}
+
+It says nothing when {served["says_nothing_when"]}. Files: `ml/artifacts/forecast_model.txt` and `forecast_meta.json`.
+
+**Limits**
+
+{bullets(served["limits"])}
+""")
+
+if policy:
+    d = policy["data"]
+    out.append(f"""## Study G: which alarm policy is worth having
+
+The forecast gives a number every five seconds. A policy turns that stream into the few alarms a driver hears. All five read the same scores, are tuned on {d["tuning_drivers"]} drivers to stay under {d["budget_false_alarms_per_hour"]} false alarms an hour, and are then measured on {d["test_drivers"]} drivers they have never seen.
+
+{table(["Policy", "False alarms an hour", "Microsleeps caught", "Warning time", "Repeat warnings", "Alarms in all"],
+       [[p["policy"], f3(p["false_alarms_per_hour"]), f3(p["caught_share"]), "n/a" if p["median_lead_s"] is None else f"{p['median_lead_s']:.0f} s", f3(p["redundant_per_event"]), p["alarms"]] for p in policy["policies"]])}
+
+Resampling the test drivers 40 times gives these intervals:
+
+{table(["Policy", "False alarms an hour", "Microsleeps caught"], [[k, rng(v["false_alarms_per_hour_95ci"]), rng(v["caught_share_95ci"])] for k, v in policy["uncertainty"].items()])}
+
+**The critical override.** A driver whose eyes are already shut must be warned whatever the policy is holding back. Every policy was run again with such moments marked:
+
+{table(["Policy", "Trips where every critical moment rang"], [[o["policy"], f"{o['trips_where_critical_always_rang']} of {o['trips']}"] for o in policy["critical_override"]])}
+
+**Limits**
+
+{bullets(policy["limits"])}
+""")
+
+if behaviour:
+    d = behaviour["data"]
+    kinds = d["unusual_kinds"]
+    out.append(f"""## Study H: spotting unusual driving
+
+Each detector is fitted on ordinary driving only, from {d["train_windows"]} one-minute windows, and then shown {d["test_windows"]} ordinary minutes and {d["unusual_windows"]} unusual ones from drivers it has never seen. The unusual minutes are made by changing one habit at a time.
+
+{table(["Detector", "ROC AUC", "95% interval", "PR AUC"] + [k.capitalize() for k in kinds],
+       [[b["detector"], f3(b["roc_auc"]), rng(b["roc_auc_95ci"]), f3(b["pr_auc"])] + [f3(b["caught_at_1pct_false_alarms"][k]) for k in kinds] for b in behaviour["detectors"]])}
+
+The last columns are the share caught at one false alarm in a hundred ordinary minutes. They matter more than the AUC: the detectors disagree about which kind of bad driving they can see at all, and the best average is not the best at everything.
+
+**Limits**
+
+{bullets(behaviour["limits"])}
+""")
+
+out.append("""## Public datasets: what was checked, and what was used
+
+Five candidate datasets were checked before settling on one real source plus a simulator (access terms read on 30 December 2026).
+
+| Dataset | Access | Why it is or is not used here |
+|---|---|---|
+| UTA-RLDD | The authors publish per-blink features with their code, MIT licence | **Used**, in studies B and E. 58 people, and the features are exactly what a camera-only system can measure |
+| DROZY (University of Liege) | Free download from the university repository after agreeing to a licence | Not used. The licence allows research and evaluation only and forbids developing commercial products, which does not fit an application meant to be deployable. 14 participants |
+| NTHU-DDD | Request to the Computer Vision Laboratory at National Tsing Hua University | Not used. Frame-level labels on acted drowsiness in a simulator; access needs an institutional request this project cannot make on its own |
+| YawDD | Open access on IEEE DataPort | Not used for the models. The videos carry no labels, so yawns would have to be annotated by hand, and yawning alone is a weak signal |
+| UL-DD (2025) | Restricted on Zenodo: a registered account and a signed data-usage agreement | Not used. It is the closest match to this work, with video, biometrics and steering from 19 subjects, and it is the first dataset to seek if this is taken further |
+
+No public dataset carries what studies F and G need: eye measurements, steering, lane position and vehicle data from the same drivers, over hours, with microsleeps marked. That is why those studies run on a simulator built from published human data, and why their numbers are labelled as describing a method rather than a driver.
+
+""")
+
 out.append("""## What is still missing for a journal paper
 
 1. **A second, larger group of alert drivers** for study E, recorded while driving for hours and with the app's own camera: 89 people for 0.5 false alarms an hour. This is the most important gap.
@@ -317,6 +464,7 @@ out.append("""## What is still missing for a journal paper
 3. **Drowsiness while driving**, with a baseline taken from a separate recording, to remove the confound in study B.
 4. **Outside questions and a second annotator** for study D, and a rating of answer quality with a real LLM key (faithfulness, usefulness).
 5. **Tests of the alert rules with drivers**, with ethics approval. The safety engine's limits are starting points.
+6. **Real driving for studies F, G and H.** The simulation is built on published human data, but it is still a simulation: every number there measures a method, not a driver. Remaining-useful-life prediction is deliberately absent, because neither the Scania records nor the simulation carries genuine run-to-failure histories.
 """)
 path = ROOT / "docs" / "EXPERIMENTAL_RESULTS.md"
 path.parent.mkdir(exist_ok=True)

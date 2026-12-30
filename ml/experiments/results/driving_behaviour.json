@@ -1,0 +1,103 @@
+{
+ "experiment": "driving_behaviour",
+ "seed": 42,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "scikit-learn": "1.10.0",
+  "lightgbm": "4.7.0"
+ },
+ "data": {
+  "name": "Simulated driving, one minute per window",
+  "real": false,
+  "train_windows": 960,
+  "test_windows": 480,
+  "unusual_windows": 40,
+  "unusual_kinds": [
+   "harsh braking",
+   "hard acceleration",
+   "swerving",
+   "speeding",
+   "coasting in neutral"
+  ],
+  "note": "Training windows are ordinary driving only; no detector is ever shown an unusual minute."
+ },
+ "detectors": [
+  {
+   "detector": "Worst single channel (rule)",
+   "roc_auc": 0.8902,
+   "pr_auc": 0.6352,
+   "brier": 0.0453,
+   "ece": 0.0398,
+   "roc_auc_95ci": [
+    0.8382,
+    0.9386
+   ],
+   "caught_at_1pct_false_alarms": {
+    "harsh braking": 1.0,
+    "hard acceleration": 1.0,
+    "swerving": 0.25,
+    "speeding": 0.0,
+    "coasting in neutral": 0.0
+   }
+  },
+  {
+   "detector": "Isolation Forest",
+   "roc_auc": 0.8072,
+   "pr_auc": 0.3968,
+   "brier": 0.1341,
+   "ece": 0.2335,
+   "roc_auc_95ci": [
+    0.7343,
+    0.8705
+   ],
+   "caught_at_1pct_false_alarms": {
+    "harsh braking": 0.0,
+    "hard acceleration": 0.0,
+    "swerving": 0.875,
+    "speeding": 0.125,
+    "coasting in neutral": 0.0
+   }
+  },
+  {
+   "detector": "Local outlier factor",
+   "roc_auc": 0.8662,
+   "pr_auc": 0.7443,
+   "brier": 0.0386,
+   "ece": 0.0403,
+   "roc_auc_95ci": [
+    0.7844,
+    0.9346
+   ],
+   "caught_at_1pct_false_alarms": {
+    "harsh braking": 0.125,
+    "hard acceleration": 1.0,
+    "swerving": 0.25,
+    "speeding": 0.875,
+    "coasting in neutral": 1.0
+   }
+  },
+  {
+   "detector": "Gaussian envelope",
+   "roc_auc": 0.9525,
+   "pr_auc": 0.74,
+   "brier": 0.0562,
+   "ece": 0.062,
+   "roc_auc_95ci": [
+    0.9147,
+    0.9814
+   ],
+   "caught_at_1pct_false_alarms": {
+    "harsh braking": 1.0,
+    "hard acceleration": 1.0,
+    "swerving": 0.125,
+    "speeding": 0.0,
+    "coasting in neutral": 0.0
+   }
+  }
+ ],
+ "limits": [
+  "Unusual minutes are made by changing one habit at a time, which is cleaner than real misbehaviour.",
+  "A detector that scores well here has not been shown to catch the unusual driving of real drivers."
+ ]
+}

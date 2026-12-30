@@ -75,6 +75,12 @@ const SUITES: SuiteConfig[] = [
     name: 'Safety Cycle Latency Benchmark',
     scriptPath: 'src/test/benchmark_safety_cycle_latency.ts',
     expectedCategory: 'Performance Benchmark (1,000 Safety Cycles)'
+  },
+  {
+    id: 9,
+    name: 'Fatigue Forecast Window Suite',
+    scriptPath: 'src/test/forecast-window.test.ts',
+    expectedCategory: 'Unit / Functional (14 assertions, 2-minute ring buffer)'
   }
 ];
 
@@ -191,7 +197,7 @@ async function runMasterAuditedSuite() {
     console.error('One or more suites failed or leaked rows!');
     process.exit(1);
   } else {
-    console.log('🎉 ALL 8 SUITES COMPLETED SUCCESSFULLY WITH ZERO DATABASE LEAKAGE!\n');
+    console.log(`🎉 ALL ${auditResults.length} SUITES COMPLETED SUCCESSFULLY WITH ZERO DATABASE LEAKAGE!\n`);
     process.exit(0);
   }
 }

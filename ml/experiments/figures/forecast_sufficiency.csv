@@ -1,0 +1,4 @@
+condition,camera_features_unusable,window_seen,roc_auc_every_sensor,pr_auc_every_sensor,roc_auc_app_sensors,pr_auc_app_sensors,event_rate
+Camera working,0.0,1.0,0.8467,0.3908,0.847,0.3892,0.0613
+Camera blind 30% of the time,0.0,0.8687,0.865,0.4098,0.8666,0.4082,0.0748
+Camera blind 85% of the time,1.0,0.6281,0.6692,0.1299,0.5017,0.0755,0.0748

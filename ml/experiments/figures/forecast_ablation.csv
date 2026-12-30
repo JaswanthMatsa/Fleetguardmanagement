@@ -1,0 +1,7 @@
+features,count,roc_auc,pr_auc,brier,false_alarms_per_hour,missed_rate,median_lead_s
+Everything,100,0.8639,0.4507,0.0516,1.989,0.7364,28.2
+Without the trend features,68,0.8636,0.4483,0.0517,1.92,0.7404,27.0
+Without the personal baseline,84,0.8626,0.4415,0.0519,2.199,0.7159,29.5
+Averages and personal baseline only,33,0.8621,0.4461,0.0521,2.001,0.7414,32.0
+Only what the app can measure,76,0.8643,0.4466,0.0517,2.031,0.7344,29.5
+No enrolment trip at all,100,0.8626,0.4415,0.0519,2.199,0.7159,29.5

@@ -1,0 +1,163 @@
+{
+ "experiment": "alarm_policy",
+ "seed": 42,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "scikit-learn": "1.10.0",
+  "lightgbm": "4.7.0"
+ },
+ "data": {
+  "name": "Simulated fleet, forecast scores from study F",
+  "real": false,
+  "horizon_s": 60,
+  "budget_false_alarms_per_hour": 2.0,
+  "tuning_drivers": 30,
+  "test_drivers": 30
+ },
+ "policies": [
+  {
+   "policy": "Fixed threshold",
+   "setting": 0.625,
+   "alarms": 5800,
+   "false_alarms_per_hour": 7.008,
+   "caught_share": 0.1623,
+   "missed_rate": 0.8377,
+   "median_lead_s": 49.5,
+   "redundant_per_event": 0.937,
+   "events": 2003,
+   "hours": 590.7
+  },
+  {
+   "policy": "Threshold with cooldown",
+   "setting": 0.15,
+   "alarms": 1276,
+   "false_alarms_per_hour": 1.718,
+   "caught_share": 0.1303,
+   "missed_rate": 0.8697,
+   "median_lead_s": 32.0,
+   "redundant_per_event": 1.991,
+   "events": 2003,
+   "hours": 590.7
+  },
+  {
+   "policy": "Adaptive threshold",
+   "setting": 3.75,
+   "alarms": 1315,
+   "false_alarms_per_hour": 2.15,
+   "caught_share": 0.0225,
+   "missed_rate": 0.9775,
+   "median_lead_s": 28.2,
+   "redundant_per_event": 10.299,
+   "events": 2003,
+   "hours": 590.7
+  },
+  {
+   "policy": "Persistence",
+   "setting": 0.125,
+   "alarms": 1168,
+   "false_alarms_per_hour": 1.54,
+   "caught_share": 0.1288,
+   "missed_rate": 0.8712,
+   "median_lead_s": 32.0,
+   "redundant_per_event": 1.558,
+   "events": 2003,
+   "hours": 590.7
+  },
+  {
+   "policy": "Proposed, uncertainty aware",
+   "setting": 0.075,
+   "alarms": 1237,
+   "false_alarms_per_hour": 1.64,
+   "caught_share": 0.1338,
+   "missed_rate": 0.8662,
+   "median_lead_s": 34.5,
+   "redundant_per_event": 1.783,
+   "events": 2003,
+   "hours": 590.7
+  }
+ ],
+ "uncertainty": {
+  "Fixed threshold": {
+   "false_alarms_per_hour_95ci": [
+    1.8399,
+    13.8417
+   ],
+   "caught_share_95ci": [
+    0.0614,
+    0.2585
+   ]
+  },
+  "Threshold with cooldown": {
+   "false_alarms_per_hour_95ci": [
+    1.243,
+    2.4178
+   ],
+   "caught_share_95ci": [
+    0.1083,
+    0.153
+   ]
+  },
+  "Adaptive threshold": {
+   "false_alarms_per_hour_95ci": [
+    2.0349,
+    2.2489
+   ],
+   "caught_share_95ci": [
+    0.0175,
+    0.0283
+   ]
+  },
+  "Persistence": {
+   "false_alarms_per_hour_95ci": [
+    1.0611,
+    1.8891
+   ],
+   "caught_share_95ci": [
+    0.1005,
+    0.1418
+   ]
+  },
+  "Proposed, uncertainty aware": {
+   "false_alarms_per_hour_95ci": [
+    1.0904,
+    2.1523
+   ],
+   "caught_share_95ci": [
+    0.0963,
+    0.1568
+   ]
+  }
+ },
+ "critical_override": [
+  {
+   "policy": "Fixed threshold",
+   "trips_where_critical_always_rang": 120,
+   "trips": 120
+  },
+  {
+   "policy": "Threshold with cooldown",
+   "trips_where_critical_always_rang": 120,
+   "trips": 120
+  },
+  {
+   "policy": "Adaptive threshold",
+   "trips_where_critical_always_rang": 120,
+   "trips": 120
+  },
+  {
+   "policy": "Persistence",
+   "trips_where_critical_always_rang": 120,
+   "trips": 120
+  },
+  {
+   "policy": "Proposed, uncertainty aware",
+   "trips_where_critical_always_rang": 120,
+   "trips": 120
+  }
+ ],
+ "limits": [
+  "Scores come from the simulated fleet, so the ordering of policies may differ on real drivers.",
+  "The budget is met on tuning drivers; the test column shows what that buys on unseen ones."
+ ]
+}

@@ -13,6 +13,7 @@ import { ENV } from '../config/env';
 import { GeofenceService } from './geofence.service';
 import { AlertDispatchService } from './alert-dispatch.service';
 import { WebCameraService } from './web-camera.service';
+import { FatigueForecastService } from './fatigue-forecast.service';
 
 export interface SimulatedVehicleState {
   vehicleId: string;
@@ -461,6 +462,11 @@ export class TelemetrySimulator {
 
         if (camera) this.reportClosure(state, payload, camera, !!practiceBy);
         this.switchCamera(state, web ? web.socketId : camera ? 'cab' : '');
+        FatigueForecastService.add(state.vehicleId, {
+          ear: activeEar, mar: activeMar, blinkMs: camera?.blinks?.recent?.at(-1), blinkRate: camera?.blinks ? Math.min(45, camera.blinks.recent.length * 2) : undefined,
+          perclos: camera ? Math.min(1, camera.closureDuration) : undefined, yawn: activeMar >= 0.6,
+          steerRate: state.steerRate, speed: state.speed, rpm: state.rpm, engineTemp: state.engineTemp, faceValid: !camera || camera.faceDetected
+        });
 
         InterventionEngine.processSafetyCycle(
           state.vehicleId,
@@ -719,6 +725,7 @@ export class TelemetrySimulator {
       this.simulatedVehicles.set(vehicle.plateNumber, state);
     }
 
+    FatigueForecastService.reset(vehicle.id, targetDriverId);
     state.driverId = targetDriverId;
     state.driverName = driverName;
     state.driverSafetyScore = driverSafetyScore;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Vibrate, Watch } from 'lucide-react';
 import { duration, label, riskLabel, riskTone, TONES, type Tone } from '../lib/format';
-import type { Band, Blinks, Headroom, Factor, Safety } from '../lib/live';
+import type { Band, Blinks, Forecast, Headroom, Factor, Safety } from '../lib/live';
 import { INK, Trace } from './Trace';
 import { Contributions } from './Charts';
 import { t } from '../lib/i18n';
@@ -56,14 +56,18 @@ export const HeadroomCard = ({ data }: { data?: Headroom }) => {
   );
 };
 
-export const RiskCard = ({ score, level, factors, source }: { score?: number; level?: string; factors?: Factor[]; source?: string }) => {
+export const RiskCard = ({ score, level, factors, source, forecast }: { score?: number; level?: string; factors?: Factor[]; source?: string; forecast?: Forecast | null }) => {
   if (score === undefined) return <Card title="Risk"><Empty>No live data</Empty></Card>;
   const tone = riskTone(level);
   const model = source === 'model' || source === 'fastapi_ml';
+  // The forecast answers a different question from the score beside it, so it is shown in its own words.
+  const ahead = forecast && forecast.probability !== null && !forecast.unsure
+    ? t('{n}% chance of eyes closing within a minute', { n: Math.round(forecast.probability * 100) })
+    : undefined;
   return (
     <Card title="Risk" aside={<Badge tone={tone}>{riskLabel(level)}</Badge>}>
       <div className="space-y-4">
-        <Reading value={score} tone={tone} />
+        <Reading value={score} tone={tone} note={ahead} />
         <Bar label="Risk" value={score} tone={tone} />
         <div className="border-t border-line pt-3">
           <More title="Why this score"><Contributions compact items={(factors ?? []).slice(0, 6).map((f) => ({ label: t(factorName(f.factor)), impact: f.impact }))} unit={model ? '' : t('Simple rule')} /></More>
