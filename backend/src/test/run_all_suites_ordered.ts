@@ -197,7 +197,7 @@ async function runMasterAuditedSuite() {
     console.error('One or more suites failed or leaked rows!');
     process.exit(1);
   } else {
-    console.log('🎉 ALL 8 SUITES COMPLETED SUCCESSFULLY WITH ZERO DATABASE LEAKAGE!\n');
+    console.log(`🎉 ALL ${auditResults.length} SUITES COMPLETED SUCCESSFULLY WITH ZERO DATABASE LEAKAGE!\n`);
     process.exit(0);
   }
 }
