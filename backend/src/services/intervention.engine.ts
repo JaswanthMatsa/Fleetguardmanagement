@@ -7,6 +7,7 @@ import { WorkloadGateService } from './workload-gate.service';
 import { CoDriverService, CoDriverState } from './codriver.service';
 import { BlinkFeed, BlinkService, BlinkState } from './blink.service';
 import { BandService, BandState } from './band.service';
+import { FatigueForecastService, Forecast } from './fatigue-forecast.service';
 import { MacroFatigueService } from './macro-fatigue.service';
 import { FORECAST_INTERVENTION_POLICY } from '../config/forecast.policy';
 import { MACRO_FATIGUE_POLICY } from '../config/macro-fatigue.policy';
@@ -22,6 +23,8 @@ export interface FullSafetyAssessment {
   band: BandState | null;
   coDriver: CoDriverState | null;
   blinks: BlinkState | null;
+  /** Minute-ahead chance that the eyes close. Null until two minutes of readings exist, or when the model is offline. */
+  forecast: Forecast | null;
   mlRisk: MlRisk;
   timestamp: string;
 }
@@ -165,6 +168,13 @@ export class InterventionEngine {
       cognitiveHeadroom.modulatedStage = Math.max(cognitiveHeadroom.modulatedStage, 1);
     }
 
+    // A minute-ahead forecast may start a gentle warning, like slower blinks, and nothing stronger.
+    const forecast = camera?.practiceBy ? null : FatigueForecastService.live(vehicleId, sessionHours);
+    if (forecast?.alarm && cognitiveHeadroom.recommendedIntervention === 'NONE' && !cognitiveHeadroom.isSuppressed && !cognitiveHeadroom.forecast_delayed) {
+      cognitiveHeadroom.recommendedIntervention = 'LEVEL_1_VISUAL';
+      cognitiveHeadroom.modulatedStage = Math.max(cognitiveHeadroom.modulatedStage, 1);
+    }
+
     // The wrist band can strengthen a warning, never start one.
     const band = BandService.apply(vehicleId, cognitiveHeadroom, timestampMs);
 
@@ -197,6 +207,7 @@ export class InterventionEngine {
       band,
       coDriver,
       blinks,
+      forecast,
       mlRisk,
       timestamp: new Date().toISOString()
     };

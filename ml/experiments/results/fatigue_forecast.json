@@ -1,0 +1,1310 @@
+{
+ "experiment": "fatigue_forecast",
+ "seed": 42,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "scikit-learn": "1.10.0",
+  "lightgbm": "4.7.0"
+ },
+ "data": {
+  "name": "Simulated fleet",
+  "real": false,
+  "drivers": 60,
+  "decisions": 851124,
+  "hours": 1182.1,
+  "event_rate": {
+   "60s": 0.0745,
+   "30s": 0.0404,
+   "120s": 0.1256
+  }
+ },
+ "protocol": {
+  "outer": "5-fold, split by driver",
+  "tuning": "first fold and the 60 s horizon only, on held-out drivers; the choice is reused for 30 s and 120 s",
+  "calibration": "isotonic on held-out drivers",
+  "train_stride_s": 60,
+  "alarm_threshold": "chosen on half the drivers for 2.0 alarms an hour"
+ },
+ "horizons": {
+  "60s": [
+   {
+    "model": "Always the base rate",
+    "params": {},
+    "fit_seconds": 0.8,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0789,
+      "brier": 0.0727,
+      "ece": 0.0092
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0567,
+      "brier": 0.0537,
+      "ece": 0.0159
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0913,
+      "brier": 0.0843,
+      "ece": 0.0371
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0739,
+      "brier": 0.0685,
+      "ece": 0.003
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0717,
+      "brier": 0.0672,
+      "ece": 0.0239
+     }
+    ],
+    "roc_auc": 0.5,
+    "roc_auc_across_folds": [
+     0.5,
+     0.5
+    ],
+    "pr_auc": 0.0745,
+    "brier": 0.0693,
+    "ece": 0.0178,
+    "alarms": {
+     "threshold": 0.0803,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 14301,
+     "false_alarms": 13290,
+     "events": 2666,
+     "caught": 1034,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 22.497,
+     "missed_rate": 0.6122,
+     "median_lead_s": 27.0,
+     "redundant_per_event": 27.878
+    }
+   },
+   {
+    "model": "Logistic regression",
+    "params": {
+     "C": 0.01
+    },
+    "fit_seconds": 7.7,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8448,
+      "pr_auc": 0.3711,
+      "brier": 0.0594,
+      "ece": 0.0213
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8184,
+      "pr_auc": 0.3283,
+      "brier": 0.0445,
+      "ece": 0.013
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8682,
+      "pr_auc": 0.4309,
+      "brier": 0.0646,
+      "ece": 0.0216
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.896,
+      "pr_auc": 0.5696,
+      "brier": 0.0407,
+      "ece": 0.0078
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8684,
+      "pr_auc": 0.3818,
+      "brier": 0.0514,
+      "ece": 0.0093
+     }
+    ],
+    "roc_auc": 0.8592,
+    "roc_auc_across_folds": [
+     0.821,
+     0.8932
+    ],
+    "pr_auc": 0.4163,
+    "brier": 0.0521,
+    "ece": 0.0146,
+    "alarms": {
+     "threshold": 0.43647,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1888,
+     "false_alarms": 841,
+     "events": 2666,
+     "caught": 1101,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 1.424,
+     "missed_rate": 0.587,
+     "median_lead_s": 27.0,
+     "redundant_per_event": 0.097
+    }
+   },
+   {
+    "model": "Random forest",
+    "params": {
+     "min_samples_leaf": 80,
+     "max_features": "sqrt"
+    },
+    "fit_seconds": 273.5,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8462,
+      "pr_auc": 0.3588,
+      "brier": 0.0588,
+      "ece": 0.013
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8191,
+      "pr_auc": 0.3265,
+      "brier": 0.0437,
+      "ece": 0.008
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8692,
+      "pr_auc": 0.4118,
+      "brier": 0.0654,
+      "ece": 0.0191
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8954,
+      "pr_auc": 0.5885,
+      "brier": 0.0408,
+      "ece": 0.0131
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.868,
+      "pr_auc": 0.3927,
+      "brier": 0.0521,
+      "ece": 0.017
+     }
+    ],
+    "roc_auc": 0.8596,
+    "roc_auc_across_folds": [
+     0.8218,
+     0.8928
+    ],
+    "pr_auc": 0.4157,
+    "brier": 0.0522,
+    "ece": 0.014,
+    "alarms": {
+     "threshold": 0.4027,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1780,
+     "false_alarms": 787,
+     "events": 2666,
+     "caught": 1046,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 1.332,
+     "missed_rate": 0.6077,
+     "median_lead_s": 32.0,
+     "redundant_per_event": 0.098
+    }
+   },
+   {
+    "model": "LightGBM",
+    "params": {
+     "num_leaves": 7,
+     "learning_rate": 0.08,
+     "n_estimators": 400
+    },
+    "fit_seconds": 26.0,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.848,
+      "pr_auc": 0.3715,
+      "brier": 0.0584,
+      "ece": 0.012
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8148,
+      "pr_auc": 0.3308,
+      "brier": 0.0438,
+      "ece": 0.0037
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8685,
+      "pr_auc": 0.4222,
+      "brier": 0.066,
+      "ece": 0.0235
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8934,
+      "pr_auc": 0.5855,
+      "brier": 0.0411,
+      "ece": 0.0132
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8629,
+      "pr_auc": 0.3687,
+      "brier": 0.0533,
+      "ece": 0.0153
+     }
+    ],
+    "roc_auc": 0.8575,
+    "roc_auc_across_folds": [
+     0.8181,
+     0.8909
+    ],
+    "pr_auc": 0.4157,
+    "brier": 0.0525,
+    "ece": 0.0135,
+    "alarms": {
+     "threshold": 0.49492,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1674,
+     "false_alarms": 757,
+     "events": 2666,
+     "caught": 969,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 1.281,
+     "missed_rate": 0.6365,
+     "median_lead_s": 32.0,
+     "redundant_per_event": 0.249
+    }
+   },
+   {
+    "model": "GRU",
+    "params": {
+     "width": 64,
+     "lr": 0.01
+    },
+    "fit_seconds": 151.4,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8422,
+      "pr_auc": 0.3571,
+      "brier": 0.0592,
+      "ece": 0.0161
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8134,
+      "pr_auc": 0.3115,
+      "brier": 0.0445,
+      "ece": 0.0085
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8599,
+      "pr_auc": 0.4153,
+      "brier": 0.0655,
+      "ece": 0.0181
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8934,
+      "pr_auc": 0.5601,
+      "brier": 0.0446,
+      "ece": 0.018
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8646,
+      "pr_auc": 0.3623,
+      "brier": 0.0556,
+      "ece": 0.0212
+     }
+    ],
+    "roc_auc": 0.8547,
+    "roc_auc_across_folds": [
+     0.8163,
+     0.8905
+    ],
+    "pr_auc": 0.4013,
+    "brier": 0.0539,
+    "ece": 0.0164,
+    "alarms": {
+     "threshold": 0.89859,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 732,
+     "false_alarms": 342,
+     "events": 2666,
+     "caught": 411,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 0.579,
+     "missed_rate": 0.8458,
+     "median_lead_s": 27.0,
+     "redundant_per_event": 0.105
+    }
+   },
+   {
+    "model": "Temporal convolution",
+    "params": {
+     "width": 32,
+     "lr": 0.003
+    },
+    "fit_seconds": 170.9,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.7973,
+      "pr_auc": 0.2657,
+      "brier": 0.0637,
+      "ece": 0.0078
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.7635,
+      "pr_auc": 0.2572,
+      "brier": 0.0468,
+      "ece": 0.0096
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.7816,
+      "pr_auc": 0.2507,
+      "brier": 0.0749,
+      "ece": 0.0214
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8677,
+      "pr_auc": 0.5375,
+      "brier": 0.0464,
+      "ece": 0.021
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8361,
+      "pr_auc": 0.3393,
+      "brier": 0.0577,
+      "ece": 0.0198
+     }
+    ],
+    "roc_auc": 0.8092,
+    "roc_auc_across_folds": [
+     0.7653,
+     0.8645
+    ],
+    "pr_auc": 0.3301,
+    "brier": 0.0579,
+    "ece": 0.0159,
+    "alarms": {
+     "threshold": 0.97444,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 2010,
+     "false_alarms": 1148,
+     "events": 2666,
+     "caught": 911,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 1.943,
+     "missed_rate": 0.6583,
+     "median_lead_s": 32.0,
+     "redundant_per_event": 2.178
+    }
+   }
+  ],
+  "30s": [
+   {
+    "model": "Always the base rate",
+    "params": {},
+    "fit_seconds": 0.7,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0417,
+      "brier": 0.0399,
+      "ece": 0.0043
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0297,
+      "brier": 0.0289,
+      "ece": 0.0091
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0488,
+      "brier": 0.0468,
+      "ece": 0.0193
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0438,
+      "brier": 0.0419,
+      "ece": 0.0026
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.0382,
+      "brier": 0.037,
+      "ece": 0.0142
+     }
+    ],
+    "roc_auc": 0.5,
+    "roc_auc_across_folds": [
+     0.5,
+     0.5
+    ],
+    "pr_auc": 0.0404,
+    "brier": 0.0389,
+    "ece": 0.0099,
+    "alarms": {
+     "threshold": 0.04424,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 14301,
+     "false_alarms": 13756,
+     "events": 2666,
+     "caught": 545,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 23.286,
+     "missed_rate": 0.7956,
+     "median_lead_s": 17.0,
+     "redundant_per_event": 48.22
+    }
+   },
+   {
+    "model": "Logistic regression",
+    "params": {
+     "C": 0.01
+    },
+    "fit_seconds": 5.6,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.84,
+      "pr_auc": 0.2021,
+      "brier": 0.0358,
+      "ece": 0.0071
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8204,
+      "pr_auc": 0.1952,
+      "brier": 0.0259,
+      "ece": 0.0034
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8615,
+      "pr_auc": 0.2573,
+      "brier": 0.0408,
+      "ece": 0.013
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.9031,
+      "pr_auc": 0.3885,
+      "brier": 0.0303,
+      "ece": 0.0084
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8651,
+      "pr_auc": 0.2182,
+      "brier": 0.0322,
+      "ece": 0.0084
+     }
+    ],
+    "roc_auc": 0.858,
+    "roc_auc_across_folds": [
+     0.8224,
+     0.8993
+    ],
+    "pr_auc": 0.2523,
+    "brier": 0.033,
+    "ece": 0.0081,
+    "alarms": {
+     "threshold": 0.23313,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1938,
+     "false_alarms": 1381,
+     "events": 2666,
+     "caught": 557,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 2.338,
+     "missed_rate": 0.7911,
+     "median_lead_s": 14.5,
+     "redundant_per_event": 0.273
+    }
+   },
+   {
+    "model": "Random forest",
+    "params": {
+     "min_samples_leaf": 80,
+     "max_features": "sqrt"
+    },
+    "fit_seconds": 121.6,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8421,
+      "pr_auc": 0.2008,
+      "brier": 0.0358,
+      "ece": 0.0063
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8234,
+      "pr_auc": 0.1943,
+      "brier": 0.0258,
+      "ece": 0.005
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8619,
+      "pr_auc": 0.2535,
+      "brier": 0.0405,
+      "ece": 0.0093
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.9012,
+      "pr_auc": 0.4087,
+      "brier": 0.0299,
+      "ece": 0.0093
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8644,
+      "pr_auc": 0.2325,
+      "brier": 0.0323,
+      "ece": 0.0112
+     }
+    ],
+    "roc_auc": 0.8586,
+    "roc_auc_across_folds": [
+     0.8253,
+     0.8975
+    ],
+    "pr_auc": 0.258,
+    "brier": 0.0329,
+    "ece": 0.0082,
+    "alarms": {
+     "threshold": 0.22348,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1846,
+     "false_alarms": 1301,
+     "events": 2666,
+     "caught": 545,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 2.202,
+     "missed_rate": 0.7956,
+     "median_lead_s": 12.0,
+     "redundant_per_event": 0.285
+    }
+   },
+   {
+    "model": "LightGBM",
+    "params": {
+     "num_leaves": 7,
+     "learning_rate": 0.08,
+     "n_estimators": 400
+    },
+    "fit_seconds": 17.3,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8381,
+      "pr_auc": 0.199,
+      "brier": 0.0357,
+      "ece": 0.0031
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8165,
+      "pr_auc": 0.1889,
+      "brier": 0.0259,
+      "ece": 0.0024
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8567,
+      "pr_auc": 0.2402,
+      "brier": 0.041,
+      "ece": 0.0094
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8991,
+      "pr_auc": 0.4128,
+      "brier": 0.0302,
+      "ece": 0.0086
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8589,
+      "pr_auc": 0.2101,
+      "brier": 0.0331,
+      "ece": 0.0107
+     }
+    ],
+    "roc_auc": 0.8539,
+    "roc_auc_across_folds": [
+     0.8187,
+     0.8951
+    ],
+    "pr_auc": 0.2502,
+    "brier": 0.0332,
+    "ece": 0.0068,
+    "alarms": {
+     "threshold": 0.27726,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1838,
+     "false_alarms": 1267,
+     "events": 2666,
+     "caught": 571,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 2.145,
+     "missed_rate": 0.7858,
+     "median_lead_s": 14.5,
+     "redundant_per_event": 0.775
+    }
+   },
+   {
+    "model": "GRU",
+    "params": {
+     "width": 64,
+     "lr": 0.01
+    },
+    "fit_seconds": 115.9,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8327,
+      "pr_auc": 0.1995,
+      "brier": 0.036,
+      "ece": 0.0068
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8143,
+      "pr_auc": 0.1741,
+      "brier": 0.0261,
+      "ece": 0.002
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8537,
+      "pr_auc": 0.2232,
+      "brier": 0.0411,
+      "ece": 0.0097
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.9022,
+      "pr_auc": 0.3939,
+      "brier": 0.0319,
+      "ece": 0.0129
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8571,
+      "pr_auc": 0.2006,
+      "brier": 0.0333,
+      "ece": 0.0105
+     }
+    ],
+    "roc_auc": 0.852,
+    "roc_auc_across_folds": [
+     0.8161,
+     0.8977
+    ],
+    "pr_auc": 0.2383,
+    "brier": 0.0337,
+    "ece": 0.0084,
+    "alarms": {
+     "threshold": 0.87493,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 998,
+     "false_alarms": 722,
+     "events": 2666,
+     "caught": 276,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 1.222,
+     "missed_rate": 0.8965,
+     "median_lead_s": 12.0,
+     "redundant_per_event": 0.487
+    }
+   },
+   {
+    "model": "Temporal convolution",
+    "params": {
+     "width": 32,
+     "lr": 0.003
+    },
+    "fit_seconds": 116.4,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.7688,
+      "pr_auc": 0.1297,
+      "brier": 0.0377,
+      "ece": 0.0053
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.7204,
+      "pr_auc": 0.0971,
+      "brier": 0.028,
+      "ece": 0.0042
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.741,
+      "pr_auc": 0.127,
+      "brier": 0.0443,
+      "ece": 0.0101
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8614,
+      "pr_auc": 0.3463,
+      "brier": 0.0341,
+      "ece": 0.0129
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.7531,
+      "pr_auc": 0.1184,
+      "brier": 0.0359,
+      "ece": 0.014
+     }
+    ],
+    "roc_auc": 0.7689,
+    "roc_auc_across_folds": [
+     0.7225,
+     0.8521
+    ],
+    "pr_auc": 0.1637,
+    "brier": 0.036,
+    "ece": 0.0093,
+    "alarms": {
+     "threshold": 0.99213,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1463,
+     "false_alarms": 1155,
+     "events": 2666,
+     "caught": 308,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 1.955,
+     "missed_rate": 0.8845,
+     "median_lead_s": 14.5,
+     "redundant_per_event": 3.134
+    }
+   }
+  ],
+  "120s": [
+   {
+    "model": "Always the base rate",
+    "params": {},
+    "fit_seconds": 0.7,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.1362,
+      "brier": 0.1179,
+      "ece": 0.017
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.1011,
+      "brier": 0.0914,
+      "ece": 0.0236
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.1546,
+      "brier": 0.1347,
+      "ece": 0.0628
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.1132,
+      "brier": 0.1007,
+      "ece": 0.019
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.5,
+      "pr_auc": 0.1228,
+      "brier": 0.1088,
+      "ece": 0.0324
+     }
+    ],
+    "roc_auc": 0.5,
+    "roc_auc_across_folds": [
+     0.5,
+     0.5
+    ],
+    "pr_auc": 0.1256,
+    "brier": 0.1107,
+    "ece": 0.031,
+    "alarms": {
+     "threshold": 0.13321,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 14301,
+     "false_alarms": 12523,
+     "events": 2666,
+     "caught": 1034,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 21.199,
+     "missed_rate": 0.6122,
+     "median_lead_s": 87.0,
+     "redundant_per_event": 27.878
+    }
+   },
+   {
+    "model": "Logistic regression",
+    "params": {
+     "C": 0.01
+    },
+    "fit_seconds": 5.6,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8426,
+      "pr_auc": 0.5403,
+      "brier": 0.0835,
+      "ece": 0.0258
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8114,
+      "pr_auc": 0.4647,
+      "brier": 0.0691,
+      "ece": 0.0218
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8746,
+      "pr_auc": 0.5882,
+      "brier": 0.0868,
+      "ece": 0.0239
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8799,
+      "pr_auc": 0.6646,
+      "brier": 0.0563,
+      "ece": 0.0085
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8696,
+      "pr_auc": 0.572,
+      "brier": 0.0705,
+      "ece": 0.0204
+     }
+    ],
+    "roc_auc": 0.8556,
+    "roc_auc_across_folds": [
+     0.8145,
+     0.8794
+    ],
+    "pr_auc": 0.566,
+    "brier": 0.0732,
+    "ece": 0.0201,
+    "alarms": {
+     "threshold": 0.68866,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1877,
+     "false_alarms": 326,
+     "events": 2666,
+     "caught": 1149,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 0.552,
+     "missed_rate": 0.569,
+     "median_lead_s": 82.0,
+     "redundant_per_event": 0.085
+    }
+   },
+   {
+    "model": "Random forest",
+    "params": {
+     "min_samples_leaf": 80,
+     "max_features": "sqrt"
+    },
+    "fit_seconds": 118.3,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8473,
+      "pr_auc": 0.5393,
+      "brier": 0.0823,
+      "ece": 0.0188
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.813,
+      "pr_auc": 0.4745,
+      "brier": 0.068,
+      "ece": 0.017
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8744,
+      "pr_auc": 0.6009,
+      "brier": 0.0874,
+      "ece": 0.0218
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8778,
+      "pr_auc": 0.6708,
+      "brier": 0.0562,
+      "ece": 0.0137
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8675,
+      "pr_auc": 0.5774,
+      "brier": 0.0711,
+      "ece": 0.0223
+     }
+    ],
+    "roc_auc": 0.856,
+    "roc_auc_across_folds": [
+     0.8164,
+     0.8775
+    ],
+    "pr_auc": 0.5726,
+    "brier": 0.073,
+    "ece": 0.0187,
+    "alarms": {
+     "threshold": 0.61609,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1936,
+     "false_alarms": 322,
+     "events": 2666,
+     "caught": 1204,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 0.545,
+     "missed_rate": 0.5484,
+     "median_lead_s": 82.0,
+     "redundant_per_event": 0.096
+    }
+   },
+   {
+    "model": "LightGBM",
+    "params": {
+     "num_leaves": 7,
+     "learning_rate": 0.08,
+     "n_estimators": 400
+    },
+    "fit_seconds": 18.4,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8455,
+      "pr_auc": 0.5464,
+      "brier": 0.0823,
+      "ece": 0.0179
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8059,
+      "pr_auc": 0.4724,
+      "brier": 0.0681,
+      "ece": 0.0166
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8736,
+      "pr_auc": 0.6097,
+      "brier": 0.0896,
+      "ece": 0.034
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8797,
+      "pr_auc": 0.6801,
+      "brier": 0.0565,
+      "ece": 0.0133
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.8624,
+      "pr_auc": 0.5596,
+      "brier": 0.0732,
+      "ece": 0.022
+     }
+    ],
+    "roc_auc": 0.8534,
+    "roc_auc_across_folds": [
+     0.8099,
+     0.8791
+    ],
+    "pr_auc": 0.5736,
+    "brier": 0.0739,
+    "ece": 0.0208,
+    "alarms": {
+     "threshold": 0.73504,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1724,
+     "false_alarms": 309,
+     "events": 2666,
+     "caught": 1092,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 0.523,
+     "missed_rate": 0.5904,
+     "median_lead_s": 77.0,
+     "redundant_per_event": 0.076
+    }
+   },
+   {
+    "model": "GRU",
+    "params": {
+     "width": 64,
+     "lr": 0.01
+    },
+    "fit_seconds": 124.3,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8362,
+      "pr_auc": 0.5172,
+      "brier": 0.0851,
+      "ece": 0.0207
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.8047,
+      "pr_auc": 0.4634,
+      "brier": 0.0688,
+      "ece": 0.0146
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8716,
+      "pr_auc": 0.5895,
+      "brier": 0.0883,
+      "ece": 0.0258
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8776,
+      "pr_auc": 0.6651,
+      "brier": 0.0586,
+      "ece": 0.0179
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.867,
+      "pr_auc": 0.5474,
+      "brier": 0.0758,
+      "ece": 0.0259
+     }
+    ],
+    "roc_auc": 0.8514,
+    "roc_auc_across_folds": [
+     0.8078,
+     0.877
+    ],
+    "pr_auc": 0.5565,
+    "brier": 0.0753,
+    "ece": 0.021,
+    "alarms": {
+     "threshold": 0.93826,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1548,
+     "false_alarms": 268,
+     "events": 2666,
+     "caught": 1067,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 0.454,
+     "missed_rate": 0.5998,
+     "median_lead_s": 77.0,
+     "redundant_per_event": 0.19
+    }
+   },
+   {
+    "model": "Temporal convolution",
+    "params": {
+     "width": 32,
+     "lr": 0.003
+    },
+    "fit_seconds": 127.3,
+    "folds": [
+     {
+      "fold": 0,
+      "drivers": 12,
+      "roc_auc": 0.8155,
+      "pr_auc": 0.447,
+      "brier": 0.0917,
+      "ece": 0.018
+     },
+     {
+      "fold": 1,
+      "drivers": 12,
+      "roc_auc": 0.7734,
+      "pr_auc": 0.4103,
+      "brier": 0.0731,
+      "ece": 0.0157
+     },
+     {
+      "fold": 2,
+      "drivers": 12,
+      "roc_auc": 0.8284,
+      "pr_auc": 0.4814,
+      "brier": 0.1023,
+      "ece": 0.0366
+     },
+     {
+      "fold": 3,
+      "drivers": 12,
+      "roc_auc": 0.8463,
+      "pr_auc": 0.6255,
+      "brier": 0.0634,
+      "ece": 0.0245
+     },
+     {
+      "fold": 4,
+      "drivers": 12,
+      "roc_auc": 0.844,
+      "pr_auc": 0.5011,
+      "brier": 0.0828,
+      "ece": 0.0264
+     }
+    ],
+    "roc_auc": 0.8215,
+    "roc_auc_across_folds": [
+     0.7776,
+     0.8461
+    ],
+    "pr_auc": 0.4931,
+    "brier": 0.0827,
+    "ece": 0.0242,
+    "alarms": {
+     "threshold": 0.97797,
+     "target_alarms_per_hour": 2.0,
+     "alarms": 1535,
+     "false_alarms": 431,
+     "events": 2666,
+     "caught": 982,
+     "hours": 590.7400000000004,
+     "false_alarms_per_hour": 0.73,
+     "missed_rate": 0.6317,
+     "median_lead_s": 72.0,
+     "redundant_per_event": 1.461
+    }
+   }
+  ]
+ },
+ "limits": [
+  "Drivers, roads and sensors are simulated. These numbers describe the method, not real driving.",
+  "Microsleeps are drawn from hidden sleepiness, so the best reachable score is far below perfect."
+ ]
+}

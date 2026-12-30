@@ -156,7 +156,7 @@ const LiveTracking = () => {
         <BlinkCard data={safety?.blinks} perHour={perHour} />
         <ResponseCard key={plate} data={safety} />
         <BandCard data={safety?.band} disabled={!driving} onSimulate={(on) => post('/simulation/band', { on })} />
-        <RiskCard score={safety?.mlRisk.riskScorePct} level={safety?.mlRisk.riskLevel} factors={safety?.mlRisk.featureContributions} source={safety?.mlRisk.source} />
+        <RiskCard score={safety?.mlRisk.riskScorePct} level={safety?.mlRisk.riskLevel} factors={safety?.mlRisk.featureContributions} source={safety?.mlRisk.source} forecast={safety?.forecast} />
       </div>
       <Card>
         <More title="Demo controls">

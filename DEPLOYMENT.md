@@ -1,3 +1,197 @@
+# Running and deploying FleetGuard
+
+Everything here is free. Running it on your own machine comes first; putting it online follows.
+
+# Running it locally
+
+## Prerequisites
+
+- Node.js 20.19+ or 22.12+
+- Python 3.12 or newer for the ML service
+- Optional: a webcam, Docker, and one free LLM key
+
+
+## Quick start
+
+Run each service in its own terminal from the repository root.
+
+### 1. Configure the backend
+
+```bash
+cp .env.example .env
+cp .env.example backend/.env   # the Prisma commands read this one
+```
+
+PowerShell equivalent:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item .env.example backend\.env
+```
+
+The checked-in example is configured for a fresh local SQLite database. Review `.env` before sharing or deploying, and replace the development JWT secret for any non-local use. The Prisma SQLite file is created under `backend/prisma/`:
+
+```dotenv
+DATABASE_URL="file:./dev.db"
+JWT_SECRET="replace-with-a-long-random-secret"
+PORT=5000
+FRONTEND_URL="http://localhost:5173"
+ADAS_SERVICE_URL="http://localhost:5050"
+```
+
+### 2. Install backend dependencies, initialize Prisma, and start the API
+
+```bash
+cd backend
+npm ci
+npx prisma generate
+npx prisma db push
+npm run seed
+npm run dev
+```
+
+The API listens on `http://localhost:5000`. Its health endpoint is `http://localhost:5000/api/health`.
+
+### 3. Configure and run the frontend
+
+In another terminal, from the repository root:
+
+```bash
+cd frontend
+cp .env.example .env      # PowerShell: Copy-Item .env.example .env
+npm ci
+npm run dev
+```
+
+The camera stream is reached through the backend, so no camera URL is needed here. Vite listens on `http://localhost:5173`.
+
+### 4. Run the ML service (port `5001`)
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate      macOS and Linux: source .venv/bin/activate
+pip install -r ml/requirements.txt
+python ml/src/app.py
+```
+
+Without it, alerts still work, the risk score uses a built-in formula, and the copilot says that it is offline. Linux needs the `libgomp1` package; macOS needs `brew install libomp`.
+
+### 5. Optional: let a language model write the answers
+
+Put **one** free key in the root `.env` and restart the ML service:
+
+| Provider | Variable | Get a key |
+|---|---|---|
+| Groq | `GROQ_API_KEY` | console.groq.com |
+| Google AI Studio | `GEMINI_API_KEY` | aistudio.google.com |
+| OpenRouter | `OPENROUTER_API_KEY` | openrouter.ai |
+
+If a provider fails or reaches its limit, the next one is tried, then the built-in template. Free models are renamed often: if answers say "no LLM" with an HTTP 404, set `GROQ_MODEL`, `GEMINI_MODEL` or `OPENROUTER_MODEL` to a current name. Questions and the fleet records needed to answer them are sent to that provider. Driver names, e-mail addresses, positions and heart rate are left out, but whatever you type yourself is sent as it is.
+
+### 6. Optional: run the camera worker (port `5050`)
+
+```bash
+pip install -r ml/requirements-edge.txt
+python run_edge_worker.py
+```
+
+
+## Common commands
+
+### Backend (`backend/`)
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the API in development mode |
+| `npm run build` | Compile TypeScript to `dist/` |
+| `npm start` | Run the compiled server |
+| `npm run seed` | Seed initial demo data |
+| `npm run test:all` | Run the ordered backend scenario suite (clears forecast logs of the test vehicles; use a disposable `DATABASE_URL`) |
+| `npm run test:geofence` | Check zone and off-route rules |
+| `npm run test:ai` | Check the AI routes, privacy, outages, rate limits and CORS (needs a seeded, disposable `DATABASE_URL`) |
+| `npm run test:access` | Check roles, ingest validation, and alert dispatch |
+| `npm run benchmark:latency` | Run the safety-cycle latency benchmark |
+
+Additional scenario commands are listed in `backend/package.json`.
+
+### Frontend (`frontend/`)
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Type-check and build the production frontend |
+| `npm run lint` | Run Oxlint |
+| `npm run preview` | Preview a production build locally |
+
+### ML (`ml/`)
+
+`python -m pytest ml/tests` checks the models, SHAP sums, retrieval, refusals and the LLM fallback.
+
+Real-data extraction and evaluation also require separately obtained datasets and their labels. See [ml/PASS4_REPORT.md](ml/PASS4_REPORT.md) for the current data status, supported commands, limitations, and license/consent checklist. The DMD replay additionally requires backend dependencies and creates an isolated `pass4_replay.db` under the requested output directory.
+
+
+## API overview
+
+The Express server mounts these route groups:
+
+| Prefix | Area |
+| --- | --- |
+| `/health`, `/api/health` | Service health |
+| `/api/auth` | Login, registration, and current-user endpoints |
+| `/api/vehicles` | Fleet vehicle records |
+| `/api/drivers` | Driver records |
+| `/api/trips` | Trip records and status |
+| `/api/safety` and `/api/events` | Safety events, incident status updates (`PATCH /:id`), and CSV export (`GET /export`) |
+| `/api/adas` | ADAS status, camera controls, stream, and simulation hooks |
+| `/api/risk` | Risk evaluation and latest predictions |
+| `/api/settings/alarm` | How often the fatigue watch may disturb an alert driver |
+| `/api/ai` | `POST /copilot`, `GET /vehicles/:id/diagnostics`, `GET /vehicles/:id/report` (PDF), `GET /research`, `GET /status` |
+| `/api/analytics` | Fleet KPI and trend summaries |
+| `/api/telemetry/ingest` | Real GPS / OBD-II / CAN readings (device token or staff) |
+| `/api/notifications` | Alert channel status and test send |
+| `/api/simulation` | Scenario runner, route calc, `time-scale`, and `ingest-gps` |
+
+**Edge ADAS Worker (`localhost:5050`):** `/status`, `/video_feed`, `/toggle_camera`, `/inject_drowsiness`, `/reset_drowsiness`, `/config`.  
+**ML service (`localhost:5001`, never public):** `/health`, `/predict`, `/explain`, `/simulate`, `/maintenance/{vehicle}`, `/copilot`, `/retrieve`, `/research`.
+
+Real-time telemetry is served over Socket.IO from the backend server. See `backend/src/routes/` and `backend/src/socket/` for endpoint and event details.
+
+
+## Docker
+
+```bash
+JWT_SECRET=<long random value> docker compose up --build
+```
+
+Open `http://localhost:8080`. To load demo data into the empty database:
+
+```bash
+docker compose exec -e ALLOW_DEMO_RESET=true backend node dist/prisma/seed.js
+```
+
+The database is PostgreSQL, set up by `backend/prisma/migrations`. After changing `schema.prisma`, add a migration there as well. The camera worker needs the webcam, so run it on the host (`python run_edge_worker.py`).
+
+
+## Database notes
+
+- The Prisma schema is at `backend/prisma/schema.prisma` and currently uses SQLite.
+- `npx prisma db push` creates or updates the local schema; `npm run seed` loads demo records.
+- `npm run seed` refuses to overwrite an already populated database unless `ALLOW_DEMO_RESET=true` is explicitly set. Use that override only for a disposable local database.
+- Local database files are intended for development; back them up before deleting or resetting them.
+
+
+## Own routing server (optional)
+
+Routes come from the public OSRM demo server by default. To host your own, download a map extract (for example from Geofabrik) to `osrm/map.osm.pbf`. All of India needs a lot of memory to prepare; a single zone is much lighter.
+
+```bash
+docker compose --profile routing-setup run --rm osrm-prepare
+```
+
+```bash
+OSRM_BASE_URL=http://osrm:5000 docker compose --profile routing up -d
+```
+
 # Deploying for ₹0
 
 Cloudflare Workers static assets (website) + Render (API and ML) + Neon (database). None of them needs a card for the free plan. If one asks for a card, stop: without a card there can be no charge.

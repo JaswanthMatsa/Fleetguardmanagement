@@ -68,8 +68,21 @@ export interface CoDriver { state: 'asking' | 'answered' | 'no_answer'; id: numb
 export interface Blinks { state: 'learning' | 'usual' | 'slow'; learned: number; need: number; ms: number | null; usualMs: number | null; closeness?: number; simulated?: boolean }
 export interface Stop { name: string; kind: 'REST' | 'FUEL' | 'TOWN'; latitude: number; longitude: number; km: number }
 
+/** Minute-ahead chance that the driver's eyes close. Null until the camera has watched for two minutes. */
+export interface Forecast {
+  probability: number | null;
+  horizonSeconds: number;
+  alarm: boolean;
+  unsure: boolean;
+  seen: number;
+  reasons: Factor[];
+  trainedOn: string;
+  at: string;
+}
+
 export interface Safety {
   blinks?: Blinks | null;
+  forecast?: Forecast | null;
   coDriver?: CoDriver | null;
   band?: Band | null;
   vehicleId: string;

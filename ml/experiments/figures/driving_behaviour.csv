@@ -1,0 +1,5 @@
+detector,roc_auc,roc_auc_low,roc_auc_high,pr_auc,caught_harsh_braking,caught_hard_acceleration,caught_swerving,caught_speeding,caught_coasting_in_neutral
+Worst single channel (rule),0.8902,0.8382,0.9386,0.6352,1.0,1.0,0.25,0.0,0.0
+Isolation Forest,0.8072,0.7343,0.8705,0.3968,0.0,0.0,0.875,0.125,0.0
+Local outlier factor,0.8662,0.7844,0.9346,0.7443,0.125,1.0,0.25,0.875,1.0
+Gaussian envelope,0.9525,0.9147,0.9814,0.74,1.0,1.0,0.125,0.0,0.0

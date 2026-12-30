@@ -14,12 +14,13 @@ from pydantic import BaseModel, Field
 from predict import predictor  # also puts ml/ on the import path
 from fleetguard_ml.env import load_env
 from fleetguard_ml.copilot import Copilot
+from fleetguard_ml.forecaster import Forecaster
 from fleetguard_ml.maintenance import MaintenanceModel
 from fleetguard_ml.paths import RESULTS
 
 load_env()  # before the copilot looks for keys
 app = FastAPI(title="FleetGuard ML service", version="2.0.0")
-copilot, maintenance, started = Copilot(), MaintenanceModel(), time.time()
+copilot, maintenance, forecaster, started = Copilot(), MaintenanceModel(), Forecaster(), time.time()
 
 
 class TelemetryFeatures(BaseModel):
@@ -32,6 +33,14 @@ class TelemetryFeatures(BaseModel):
     engine_temp: float = Field(90.0, description="Celsius")
     hour_of_day: int = Field(14, ge=0, le=23, description="Local hour")
     cumulative_strain: int = Field(0, ge=0, description="Fatigue events in the last 24 hours")
+
+
+class Window(BaseModel):
+    """The last two minutes of readings, one value a second, oldest first. None where a sensor saw nothing."""
+    channels: dict[str, list[float | None]] = Field(description="channel name -> values", max_length=24)
+    start_hour: float = Field(14.0, ge=0, le=24, description="Local hour at the end of the window")
+    hours_driven: float = Field(0.0, ge=0, le=24)
+    baseline: dict | None = Field(None, description="This driver's own usual: {'middle': {...}, 'spread': {...}}")
 
 
 class ContextDoc(BaseModel):
@@ -52,7 +61,7 @@ class Ask(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "online", "service": "FleetGuard ML", "uptime_s": round(time.time() - started), "model_loaded": predictor.model is not None, "maintenance_model_loaded": maintenance.available,
+    return {"status": "online", "service": "FleetGuard ML", "uptime_s": round(time.time() - started), "model_loaded": predictor.model is not None, "maintenance_model_loaded": maintenance.available, "forecast_model_loaded": forecaster.available,
             "rag": {"chunks": len(copilot.index.chunks), "backend": copilot.index.backend, "dimensions": copilot.index.embedder.dim}, "llm": copilot.llm.status() or "none, answers use the template"}
 
 
@@ -71,6 +80,24 @@ def explain_features(features: TelemetryFeatures):
 @app.post("/simulate")
 def simulate_scenario(features: TelemetryFeatures):
     return {"simulation_id": f"SIM-{int(os.urandom(3).hex(), 16)}", **predictor.predict(features.model_dump())}
+
+
+@app.post("/forecast")
+def forecast(w: Window):
+    """How likely this driver is to close their eyes within the next minute."""
+    if not forecaster.available:
+        raise HTTPException(503, "Forecast model not loaded. Run ml/experiments/train_served_forecast.py.")
+    if any(len(v) > 600 for v in w.channels.values()):
+        raise HTTPException(400, "A window may hold at most 600 values per channel")
+    return forecaster.predict(w.channels, w.start_hour, w.hours_driven, w.baseline)
+
+
+@app.get("/forecast/drift")
+def forecast_drift():
+    """Whether live readings still look like the ones the forecast model was trained on."""
+    if not forecaster.available or forecaster.drift is None:
+        raise HTTPException(503, "Forecast model not loaded")
+    return forecaster.drift.report()
 
 
 @app.get("/maintenance/{vehicle}")

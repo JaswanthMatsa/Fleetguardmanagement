@@ -1,0 +1,48 @@
+{
+ "experiment": "served_forecast",
+ "seed": 42,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "scikit-learn": "1.10.0",
+  "lightgbm": "4.7.0"
+ },
+ "data": {
+  "name": "Simulated fleet, channels the app can measure",
+  "real": false,
+  "horizon_s": 60,
+  "channels": [
+   "blink_ms",
+   "blink_rate",
+   "perclos",
+   "ear",
+   "mar",
+   "yawn_rate",
+   "steer_reversals",
+   "steer_sd",
+   "speed",
+   "accel",
+   "rpm",
+   "engine_temp"
+  ],
+  "features": 76,
+  "drivers": 60
+ },
+ "cross_validated": {
+  "roc_auc": 0.8643,
+  "pr_auc": 0.4466,
+  "brier": 0.0517,
+  "ece": 0.0075,
+  "false_alarms_per_hour": 2.031,
+  "missed_rate": 0.7344,
+  "median_lead_s": 29.5,
+  "redundant_per_event": 0.319
+ },
+ "calibration_steps": 136,
+ "alarm_threshold": 0.48321,
+ "says_nothing_when": "the camera saw too little of the window for its own readings to be usable",
+ "limits": [
+  "Trained and measured on simulated drivers. It must be retrained on real driving before anyone relies on it.",
+  "Without the camera the vehicle sensors alone carry no fatigue signal here, so the model says nothing rather than guess."
+ ]
+}

@@ -11,6 +11,11 @@ This file is written by `ml/experiments/report.py` from the JSON files in `ml/ex
 | B | Can blinks reveal drowsiness in a person never seen before? | **Real**, 58 people (UTA-RLDD) | A real result, with a known confound that the controls expose. |
 | C | Can sensors predict air pressure system failure? | **Real**, 76,000 truck records (Scania, UCI) | A real benchmark with a published test set and cost rule. |
 | D | Does retrieval find the right passage in English and Hindi, and refuse when it should? | 104 questions written by this project | A small internal check. Outside users would score lower. |
+| F | How early can a microsleep be seen coming, and which model family sees it earliest? | **Simulated** fleet, 60 drivers, 1,200 driving hours | A method comparison on a published alertness model. Not evidence about real drivers. |
+| G | Which alarm policy turns that forecast into the fewest useless warnings? | Study F's scores | A policy comparison. The ordering may differ on real drivers. |
+| H | Can unusual driving be spotted without being told what to look for? | **Simulated** | A detector comparison, including where each one is blind. |
+
+Studies F, G and H run on a simulation built from published human data: alertness follows the Three Process Model with the parameters of Ingre et al. (2014), and the sensor responses follow the direction and rough size reported in driving studies. That makes the simulation a fair test bench for methods, and no evidence at all about road safety.
 
 ## System
 
@@ -428,6 +433,193 @@ Without the word list, Recall@5 on the test half is 0.000. The language was reco
 - Small corpus and question set, both written by this project.
 - Only retrieval is scored. No LLM key was available, so the wording of LLM answers has not been evaluated.
 
+## Study F: seeing a microsleep coming
+
+**Question.** Given two minutes of camera and vehicle readings, will this driver's eyes close for a second or more within the next 30, 60 or 120 seconds?
+
+**Data.** 60 simulated drivers, 851,124 decisions, one every five seconds. A microsleep is drawn at random from hidden sleepiness, so no model can recover the label by inverting its own inputs. Share of decisions followed by one: 60s 0.074, 30s 0.040, 120s 0.126.
+
+**Protocol.** 5-fold, split by driver, so no test driver was ever trained on. Hyper-parameters: first fold and the 60 s horizon only, on held-out drivers; the choice is reused for 30 s and 120 s. Probabilities are calibrated on drivers held out from fitting. The alarm threshold is chosen on half the drivers for 2.0 alarms an hour; what the table reports is what the other half of the drivers then got. One alarm covers the five minutes after it, so a single stretch of warning counts once.
+
+### 60s ahead
+
+| Model | ROC AUC | Across folds | PR AUC | Brier | Calibration error | False alarms an hour | Microsleeps missed | Warning time | Repeat warnings | Fit time |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Always the base rate | 0.500 | 0.500 to 0.500 | 0.074 | 0.069 | 0.018 | 22.497 | 0.612 | 27 s | 27.878 | 1 s |
+| Logistic regression | 0.859 | 0.821 to 0.893 | 0.416 | 0.052 | 0.015 | 1.424 | 0.587 | 27 s | 0.097 | 8 s |
+| Random forest | 0.860 | 0.822 to 0.893 | 0.416 | 0.052 | 0.014 | 1.332 | 0.608 | 32 s | 0.098 | 274 s |
+| LightGBM | 0.858 | 0.818 to 0.891 | 0.416 | 0.052 | 0.013 | 1.281 | 0.636 | 32 s | 0.249 | 26 s |
+| GRU | 0.855 | 0.816 to 0.890 | 0.401 | 0.054 | 0.016 | 0.579 | 0.846 | 27 s | 0.105 | 151 s |
+| Temporal convolution | 0.809 | 0.765 to 0.865 | 0.330 | 0.058 | 0.016 | 1.943 | 0.658 | 32 s | 2.178 | 171 s |
+
+### 30s ahead
+
+| Model | ROC AUC | Across folds | PR AUC | Brier | Calibration error | False alarms an hour | Microsleeps missed | Warning time | Repeat warnings | Fit time |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Always the base rate | 0.500 | 0.500 to 0.500 | 0.040 | 0.039 | 0.010 | 23.286 | 0.796 | 17 s | 48.220 | 1 s |
+| Logistic regression | 0.858 | 0.822 to 0.899 | 0.252 | 0.033 | 0.008 | 2.338 | 0.791 | 14 s | 0.273 | 6 s |
+| Random forest | 0.859 | 0.825 to 0.897 | 0.258 | 0.033 | 0.008 | 2.202 | 0.796 | 12 s | 0.285 | 122 s |
+| LightGBM | 0.854 | 0.819 to 0.895 | 0.250 | 0.033 | 0.007 | 2.145 | 0.786 | 14 s | 0.775 | 17 s |
+| GRU | 0.852 | 0.816 to 0.898 | 0.238 | 0.034 | 0.008 | 1.222 | 0.896 | 12 s | 0.487 | 116 s |
+| Temporal convolution | 0.769 | 0.723 to 0.852 | 0.164 | 0.036 | 0.009 | 1.955 | 0.884 | 14 s | 3.134 | 116 s |
+
+### 120s ahead
+
+| Model | ROC AUC | Across folds | PR AUC | Brier | Calibration error | False alarms an hour | Microsleeps missed | Warning time | Repeat warnings | Fit time |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Always the base rate | 0.500 | 0.500 to 0.500 | 0.126 | 0.111 | 0.031 | 21.199 | 0.612 | 87 s | 27.878 | 1 s |
+| Logistic regression | 0.856 | 0.815 to 0.879 | 0.566 | 0.073 | 0.020 | 0.552 | 0.569 | 82 s | 0.085 | 6 s |
+| Random forest | 0.856 | 0.816 to 0.877 | 0.573 | 0.073 | 0.019 | 0.545 | 0.548 | 82 s | 0.096 | 118 s |
+| LightGBM | 0.853 | 0.810 to 0.879 | 0.574 | 0.074 | 0.021 | 0.523 | 0.590 | 77 s | 0.076 | 18 s |
+| GRU | 0.851 | 0.808 to 0.877 | 0.556 | 0.075 | 0.021 | 0.454 | 0.600 | 77 s | 0.190 | 124 s |
+| Temporal convolution | 0.822 | 0.778 to 0.846 | 0.493 | 0.083 | 0.024 | 0.730 | 0.632 | 72 s | 1.461 | 127 s |
+
+**What this means**
+
+- At one minute ahead the best family is Random forest at 0.860 ROC AUC. The fold-to-fold interval shows how much that depends on which drivers are tested.
+- Ranking well is not the same as warning well. Read the last four columns together: at about two false alarms an hour, a large share of microsleeps still goes unwarned.
+- The two sequence models see a strip of twelve decisions, the others a single row. Whether that extra history pays for itself is visible in the same table.
+
+**Limits**
+
+- Drivers, roads and sensors are simulated. These numbers describe the method, not real driving.
+- Microsleeps are drawn from hidden sleepiness, so the best reachable score is far below perfect.
+
+## Study F2: what the forecast is worth when things are not ideal
+
+All rows are the same LightGBM, retrained and scored by grouped cross-validation at the 60 second horizon.
+
+**Which parts carry it**
+
+| Features | Count | ROC AUC | PR AUC | Brier | False alarms an hour | Microsleeps missed | Warning time |
+|---|---|---|---|---|---|---|---|
+| Everything | 100 | 0.864 | 0.451 | 0.052 | 1.989 | 0.736 | 28 s |
+| Without the trend features | 68 | 0.864 | 0.448 | 0.052 | 1.920 | 0.740 | 27 s |
+| Without the personal baseline | 84 | 0.863 | 0.442 | 0.052 | 2.199 | 0.716 | 30 s |
+| Averages and personal baseline only | 33 | 0.862 | 0.446 | 0.052 | 2.001 | 0.741 | 32 s |
+| Only what the app can measure | 76 | 0.864 | 0.447 | 0.052 | 2.031 | 0.734 | 30 s |
+| No enrolment trip at all | 100 | 0.863 | 0.442 | 0.052 | 2.199 | 0.716 | 30 s |
+
+**A broken or noisy sensor.** One model trained on clean readings, then shown faulty ones from drivers it has never seen, which is what a deployed system faces.
+
+| Condition | Window the camera saw | Features unusable | ROC AUC | False alarms an hour | Microsleeps missed |
+|---|---|---|---|---|---|
+| Clean readings | 100% | 0% | 0.847 | 0.404 | 0.926 |
+| Noise, two and a half times | 100% | 0% | 0.840 | 0.431 | 0.906 |
+| Camera blind 30% of the time | 87% | 0% | 0.865 | 0.872 | 0.863 |
+| Camera drifting | 100% | 0% | 0.846 | 0.357 | 0.934 |
+| Camera freezing | 100% | 0% | 0.865 | 0.946 | 0.879 |
+| Camera 20 s late | 100% | 0% | 0.846 | 0.398 | 0.934 |
+
+**When is it worth listening to?** The same model again, as the camera is taken away. The vehicle sensors stay perfect throughout.
+
+| Condition | Window the camera saw | Camera features unusable | ROC AUC, every sensor | ROC AUC, the app's sensors | PR AUC, the app's sensors |
+|---|---|---|---|---|---|
+| Camera working | 100% | 0% | 0.847 | 0.847 | 0.389 |
+| Camera blind 30% of the time | 87% | 0% | 0.865 | 0.867 | 0.408 |
+| Camera blind 85% of the time | 63% | 100% | 0.669 | 0.502 | 0.075 |
+
+Losing the camera is not a graceful degradation. A fully instrumented truck keeps some warning from how the vehicle is being driven, chiefly how the lane position wanders. The app has no lane camera, and on its sensors alone the forecast falls to chance, with precision-recall at the event rate of 0.075 — it is guessing. That is why the live model says "not sure" rather than printing a number when the camera has seen too little, and it is the strongest argument for fitting a lane camera if this is ever taken further.
+
+**Another fleet entirely.** The whole simulation repeated with different seeds: different drivers, roads and weather.
+
+| Seed | ROC AUC | PR AUC | False alarms an hour | Microsleeps missed |
+|---|---|---|---|---|
+| 7 | 0.845 | 0.421 | 1.743 | 0.686 |
+| 13 | 0.820 | 0.248 | 2.347 | 0.763 |
+
+**Limits**
+
+- All of this is simulated. A sensor fault on a real truck may look nothing like these.
+- Differences of a few hundredths of ROC AUC between these conditions sit inside the fold-to-fold spread of study F, so only the large moves are worth reading.
+- The robustness rows reuse one model trained on clean readings, which is what a deployed system faces.
+- A two-sided conformal band on the score itself was tried and abandoned: at any sensible error target it still decided more than 99% of the time, so it abstained from nothing. What the sufficiency table measures is the signal that does matter.
+
+### What the app runs
+
+The app has no lane camera and no fuel meter, so the served model is trained on the 76 features it can really fill: blink_ms, blink_rate, perclos, ear, mar, yawn_rate, steer_reversals, steer_sd, speed, accel, rpm, engine_temp. Measured the same way, on drivers it has never seen:
+
+| ROC AUC | PR AUC | Brier | Calibration error | False alarms an hour | Microsleeps missed | Warning time |
+|---|---|---|---|---|---|---|
+| 0.864 | 0.447 | 0.052 | 0.007 | 2.031 | 0.734 | 30 s |
+
+It says nothing when the camera saw too little of the window for its own readings to be usable. Files: `ml/artifacts/forecast_model.txt` and `forecast_meta.json`.
+
+**Limits**
+
+- Trained and measured on simulated drivers. It must be retrained on real driving before anyone relies on it.
+- Without the camera the vehicle sensors alone carry no fatigue signal here, so the model says nothing rather than guess.
+
+## Study G: which alarm policy is worth having
+
+The forecast gives a number every five seconds. A policy turns that stream into the few alarms a driver hears. All five read the same scores, are tuned on 30 drivers to stay under 2.0 false alarms an hour, and are then measured on 30 drivers they have never seen.
+
+| Policy | False alarms an hour | Microsleeps caught | Warning time | Repeat warnings | Alarms in all |
+|---|---|---|---|---|---|
+| Fixed threshold | 7.008 | 0.162 | 50 s | 0.937 | 5800 |
+| Threshold with cooldown | 1.718 | 0.130 | 32 s | 1.991 | 1276 |
+| Adaptive threshold | 2.150 | 0.022 | 28 s | 10.299 | 1315 |
+| Persistence | 1.540 | 0.129 | 32 s | 1.558 | 1168 |
+| Proposed, uncertainty aware | 1.640 | 0.134 | 34 s | 1.783 | 1237 |
+
+Resampling the test drivers 40 times gives these intervals:
+
+| Policy | False alarms an hour | Microsleeps caught |
+|---|---|---|
+| Fixed threshold | 1.840 to 13.842 | 0.061 to 0.259 |
+| Threshold with cooldown | 1.243 to 2.418 | 0.108 to 0.153 |
+| Adaptive threshold | 2.035 to 2.249 | 0.018 to 0.028 |
+| Persistence | 1.061 to 1.889 | 0.101 to 0.142 |
+| Proposed, uncertainty aware | 1.090 to 2.152 | 0.096 to 0.157 |
+
+**The critical override.** A driver whose eyes are already shut must be warned whatever the policy is holding back. Every policy was run again with such moments marked:
+
+| Policy | Trips where every critical moment rang |
+|---|---|
+| Fixed threshold | 120 of 120 |
+| Threshold with cooldown | 120 of 120 |
+| Adaptive threshold | 120 of 120 |
+| Persistence | 120 of 120 |
+| Proposed, uncertainty aware | 120 of 120 |
+
+**Limits**
+
+- Scores come from the simulated fleet, so the ordering of policies may differ on real drivers.
+- The budget is met on tuning drivers; the test column shows what that buys on unseen ones.
+
+## Study H: spotting unusual driving
+
+Each detector is fitted on ordinary driving only, from 960 one-minute windows, and then shown 480 ordinary minutes and 40 unusual ones from drivers it has never seen. The unusual minutes are made by changing one habit at a time.
+
+| Detector | ROC AUC | 95% interval | PR AUC | Harsh braking | Hard acceleration | Swerving | Speeding | Coasting in neutral |
+|---|---|---|---|---|---|---|---|---|
+| Worst single channel (rule) | 0.890 | 0.838 to 0.939 | 0.635 | 1.000 | 1.000 | 0.250 | 0.000 | 0.000 |
+| Isolation Forest | 0.807 | 0.734 to 0.871 | 0.397 | 0.000 | 0.000 | 0.875 | 0.125 | 0.000 |
+| Local outlier factor | 0.866 | 0.784 to 0.935 | 0.744 | 0.125 | 1.000 | 0.250 | 0.875 | 1.000 |
+| Gaussian envelope | 0.953 | 0.915 to 0.981 | 0.740 | 1.000 | 1.000 | 0.125 | 0.000 | 0.000 |
+
+The last columns are the share caught at one false alarm in a hundred ordinary minutes. They matter more than the AUC: the detectors disagree about which kind of bad driving they can see at all, and the best average is not the best at everything.
+
+**Limits**
+
+- Unusual minutes are made by changing one habit at a time, which is cleaner than real misbehaviour.
+- A detector that scores well here has not been shown to catch the unusual driving of real drivers.
+
+## Public datasets: what was checked, and what was used
+
+Five candidate datasets were checked before settling on one real source plus a simulator (access terms read on 30 December 2026).
+
+| Dataset | Access | Why it is or is not used here |
+|---|---|---|
+| UTA-RLDD | The authors publish per-blink features with their code, MIT licence | **Used**, in studies B and E. 58 people, and the features are exactly what a camera-only system can measure |
+| DROZY (University of Liege) | Free download from the university repository after agreeing to a licence | Not used. The licence allows research and evaluation only and forbids developing commercial products, which does not fit an application meant to be deployable. 14 participants |
+| NTHU-DDD | Request to the Computer Vision Laboratory at National Tsing Hua University | Not used. Frame-level labels on acted drowsiness in a simulator; access needs an institutional request this project cannot make on its own |
+| YawDD | Open access on IEEE DataPort | Not used for the models. The videos carry no labels, so yawns would have to be annotated by hand, and yawning alone is a weak signal |
+| UL-DD (2025) | Restricted on Zenodo: a registered account and a signed data-usage agreement | Not used. It is the closest match to this work, with video, biometrics and steering from 19 subjects, and it is the first dataset to seek if this is taken further |
+
+No public dataset carries what studies F and G need: eye measurements, steering, lane position and vehicle data from the same drivers, over hours, with microsleeps marked. That is why those studies run on a simulator built from published human data, and why their numbers are labelled as describing a method rather than a driver.
+
+
 ## What is still missing for a journal paper
 
 1. **A second, larger group of alert drivers** for study E, recorded while driving for hours and with the app's own camera: 89 people for 0.5 false alarms an hour. This is the most important gap.
@@ -435,3 +627,4 @@ Without the word list, Recall@5 on the test half is 0.000. The language was reco
 3. **Drowsiness while driving**, with a baseline taken from a separate recording, to remove the confound in study B.
 4. **Outside questions and a second annotator** for study D, and a rating of answer quality with a real LLM key (faithfulness, usefulness).
 5. **Tests of the alert rules with drivers**, with ethics approval. The safety engine's limits are starting points.
+6. **Real driving for studies F, G and H.** The simulation is built on published human data, but it is still a simulation: every number there measures a method, not a driver. Remaining-useful-life prediction is deliberately absent, because neither the Scania records nor the simulation carries genuine run-to-failure histories.

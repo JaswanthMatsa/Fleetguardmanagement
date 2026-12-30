@@ -1,0 +1,6 @@
+policy,setting,false_alarms_per_hour,caught_share,median_lead_s,redundant_per_event,alarms,events,hours
+Fixed threshold,0.625,7.008,0.1623,49.5,0.937,5800,2003,590.7
+Threshold with cooldown,0.15,1.718,0.1303,32.0,1.991,1276,2003,590.7
+Adaptive threshold,3.75,2.15,0.0225,28.2,10.299,1315,2003,590.7
+Persistence,0.125,1.54,0.1288,32.0,1.558,1168,2003,590.7
+"Proposed, uncertainty aware",0.075,1.64,0.1338,34.5,1.783,1237,2003,590.7

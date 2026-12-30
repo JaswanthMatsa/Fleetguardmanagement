@@ -1,0 +1,251 @@
+{
+ "experiment": "forecast_robustness",
+ "seed": 42,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "scikit-learn": "1.10.0",
+  "lightgbm": "4.7.0"
+ },
+ "data": {
+  "name": "Simulated fleet",
+  "real": false,
+  "horizon_s": 60,
+  "model": "LightGBM",
+  "params": {
+   "num_leaves": 31,
+   "learning_rate": 0.03,
+   "n_estimators": 400
+  }
+ },
+ "ablation": [
+  {
+   "features": "Everything",
+   "count": 100,
+   "roc_auc": 0.8639,
+   "pr_auc": 0.4507,
+   "brier": 0.0516,
+   "ece": 0.0073,
+   "false_alarms_per_hour": 1.989,
+   "missed_rate": 0.7364,
+   "median_lead_s": 28.2,
+   "redundant_per_event": 0.307
+  },
+  {
+   "features": "Without the trend features",
+   "count": 68,
+   "roc_auc": 0.8636,
+   "pr_auc": 0.4483,
+   "brier": 0.0517,
+   "ece": 0.0073,
+   "false_alarms_per_hour": 1.92,
+   "missed_rate": 0.7404,
+   "median_lead_s": 27.0,
+   "redundant_per_event": 0.253
+  },
+  {
+   "features": "Without the personal baseline",
+   "count": 84,
+   "roc_auc": 0.8626,
+   "pr_auc": 0.4415,
+   "brier": 0.0519,
+   "ece": 0.0074,
+   "false_alarms_per_hour": 2.199,
+   "missed_rate": 0.7159,
+   "median_lead_s": 29.5,
+   "redundant_per_event": 0.307
+  },
+  {
+   "features": "Averages and personal baseline only",
+   "count": 33,
+   "roc_auc": 0.8621,
+   "pr_auc": 0.4461,
+   "brier": 0.0521,
+   "ece": 0.0087,
+   "false_alarms_per_hour": 2.001,
+   "missed_rate": 0.7414,
+   "median_lead_s": 32.0,
+   "redundant_per_event": 0.38
+  },
+  {
+   "features": "Only what the app can measure",
+   "count": 76,
+   "roc_auc": 0.8643,
+   "pr_auc": 0.4466,
+   "brier": 0.0517,
+   "ece": 0.0075,
+   "false_alarms_per_hour": 2.031,
+   "missed_rate": 0.7344,
+   "median_lead_s": 29.5,
+   "redundant_per_event": 0.319
+  },
+  {
+   "features": "No enrolment trip at all",
+   "count": 100,
+   "roc_auc": 0.8626,
+   "pr_auc": 0.4415,
+   "brier": 0.0519,
+   "ece": 0.0074,
+   "false_alarms_per_hour": 2.199,
+   "missed_rate": 0.7159,
+   "median_lead_s": 29.5,
+   "redundant_per_event": 0.307
+  }
+ ],
+ "robustness": [
+  {
+   "condition": "Clean readings",
+   "roc_auc": 0.8467,
+   "pr_auc": 0.3908,
+   "brier": 0.0443,
+   "ece": 0.006,
+   "false_alarms_per_hour": 0.404,
+   "missed_rate": 0.9259,
+   "median_lead_s": 27.0,
+   "redundant_per_event": 0.109,
+   "window_seen": 1.0,
+   "features_missing": 0.0
+  },
+  {
+   "condition": "Noise, two and a half times",
+   "roc_auc": 0.8402,
+   "pr_auc": 0.3674,
+   "brier": 0.0456,
+   "ece": 0.0053,
+   "false_alarms_per_hour": 0.431,
+   "missed_rate": 0.906,
+   "median_lead_s": 32.0,
+   "redundant_per_event": 0.097,
+   "window_seen": 1.0,
+   "features_missing": 0.0
+  },
+  {
+   "condition": "Camera blind 30% of the time",
+   "roc_auc": 0.865,
+   "pr_auc": 0.4098,
+   "brier": 0.0522,
+   "ece": 0.0054,
+   "false_alarms_per_hour": 0.872,
+   "missed_rate": 0.8633,
+   "median_lead_s": 27.0,
+   "redundant_per_event": 0.124,
+   "window_seen": 0.8687,
+   "features_missing": 0.0
+  },
+  {
+   "condition": "Camera drifting",
+   "roc_auc": 0.846,
+   "pr_auc": 0.355,
+   "brier": 0.0454,
+   "ece": 0.0158,
+   "false_alarms_per_hour": 0.357,
+   "missed_rate": 0.9345,
+   "median_lead_s": 27.0,
+   "redundant_per_event": 0.109,
+   "window_seen": 1.0,
+   "features_missing": 0.0
+  },
+  {
+   "condition": "Camera freezing",
+   "roc_auc": 0.8646,
+   "pr_auc": 0.4099,
+   "brier": 0.0522,
+   "ece": 0.0055,
+   "false_alarms_per_hour": 0.946,
+   "missed_rate": 0.8789,
+   "median_lead_s": 29.5,
+   "redundant_per_event": 0.15,
+   "window_seen": 1.0,
+   "features_missing": 0.0
+  },
+  {
+   "condition": "Camera 20 s late",
+   "roc_auc": 0.8464,
+   "pr_auc": 0.3922,
+   "brier": 0.0443,
+   "ece": 0.0057,
+   "false_alarms_per_hour": 0.398,
+   "missed_rate": 0.9345,
+   "median_lead_s": 27.0,
+   "redundant_per_event": 0.117,
+   "window_seen": 1.0,
+   "features_missing": 0.0
+  }
+ ],
+ "sufficiency": [
+  {
+   "condition": "Camera working",
+   "camera_features_unusable": 0.0,
+   "window_seen": 1.0,
+   "roc_auc_every_sensor": 0.8467,
+   "pr_auc_every_sensor": 0.3908,
+   "roc_auc_app_sensors": 0.847,
+   "pr_auc_app_sensors": 0.3892,
+   "event_rate": 0.0613
+  },
+  {
+   "condition": "Camera blind 30% of the time",
+   "camera_features_unusable": 0.0,
+   "window_seen": 0.8687,
+   "roc_auc_every_sensor": 0.865,
+   "pr_auc_every_sensor": 0.4098,
+   "roc_auc_app_sensors": 0.8666,
+   "pr_auc_app_sensors": 0.4082,
+   "event_rate": 0.0748
+  },
+  {
+   "condition": "Camera blind 85% of the time",
+   "camera_features_unusable": 1.0,
+   "window_seen": 0.6281,
+   "roc_auc_every_sensor": 0.6692,
+   "pr_auc_every_sensor": 0.1299,
+   "roc_auc_app_sensors": 0.5017,
+   "pr_auc_app_sensors": 0.0755,
+   "event_rate": 0.0748
+  }
+ ],
+ "other_seeds": [
+  {
+   "seed": 7,
+   "roc_auc": 0.8446,
+   "pr_auc": 0.4209,
+   "brier": 0.043,
+   "ece": 0.0075,
+   "false_alarms_per_hour": 1.743,
+   "missed_rate": 0.6861,
+   "median_lead_s": 32.0,
+   "redundant_per_event": 0.281
+  },
+  {
+   "seed": 13,
+   "roc_auc": 0.8198,
+   "pr_auc": 0.2476,
+   "brier": 0.0497,
+   "ece": 0.0077,
+   "false_alarms_per_hour": 2.347,
+   "missed_rate": 0.7634,
+   "median_lead_s": 27.0,
+   "redundant_per_event": 0.968
+  }
+ ],
+ "served_channels": [
+  "blink_ms",
+  "blink_rate",
+  "perclos",
+  "ear",
+  "mar",
+  "yawn_rate",
+  "steer_reversals",
+  "steer_sd",
+  "speed",
+  "accel",
+  "rpm",
+  "engine_temp"
+ ],
+ "limits": [
+  "All of this is simulated. A sensor fault on a real truck may look nothing like these.",
+  "Differences of a few hundredths of ROC AUC between these conditions sit inside the fold-to-fold spread of study F, so only the large moves are worth reading.",
+  "The robustness rows reuse one model trained on clean readings, which is what a deployed system faces.",
+  "A two-sided conformal band on the score itself was tried and abandoned: at any sensible error target it still decided more than 99% of the time, so it abstained from nothing. What the sufficiency table measures is the signal that does matter."
+ ]
+}
