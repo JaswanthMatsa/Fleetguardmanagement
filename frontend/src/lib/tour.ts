@@ -79,17 +79,27 @@ const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; for (const l of listeners) l(); };
 
-/** A stop is only worth travelling to if the thing it points at is actually on screen. */
-const onScreen = (stop: Stop) => {
-  const el = document.querySelector(stop.target);
-  if (!el) return false;
-  const r = el.getBoundingClientRect();
-  return r.width > 0 && r.height > 0;
+/**
+ * The thing a stop points at. A nav link appears more than once in the markup - the desktop
+ * sidebar and the phone menu hold their own copy - so take the one that is actually on screen,
+ * not simply the first in the document.
+ */
+export const targetOf = (stop: Stop): Element | null => {
+  for (const el of document.querySelectorAll(stop.target)) {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    // A closed drawer is slid off the side of the window and still has a size, so check where
+    // it sits. Only sideways: a target below the fold is fine, because we scroll down to it.
+    const middle = r.x + r.width / 2;
+    if (middle < 0 || middle > window.innerWidth) continue;
+    return el;
+  }
+  return null;
 };
 
-/** The next stop from `from` in direction `dir` whose target exists, or -1 when there is none. */
+/** The next stop from `from` in direction `dir` that can be pointed at, or -1 when there is none. */
 export const resolveStop = (from: number, dir: 1 | -1): number => {
-  for (let i = from; i >= 0 && i < STOPS.length; i += dir) if (onScreen(STOPS[i])) return i;
+  for (let i = from; i >= 0 && i < STOPS.length; i += dir) if (targetOf(STOPS[i])) return i;
   return -1;
 };
 
