@@ -190,6 +190,23 @@ const WHO = { id: 'u1', name: 'Test Manager', email: 'manager@fleetguard.ai', ro
     await page.context().close();
   }
 
+  // ---- Final review: the tour must not fight navigation it did not start ---------------------
+  {
+    const page = await open();
+    await page.evaluate(() => window.__startTour());
+    await page.waitForTimeout(1200);
+    await page.locator('[data-tour-next]').click();   // go to stop 2 (/tracking)
+    await page.waitForTimeout(1600);
+    check('the tour arrived at its stop', page.url().replace(APP, '') === '/tracking', page.url());
+
+    // Something else moves the user, the way a session redirect would.
+    await page.evaluate(() => window.history.pushState({}, '', '/incidents') || window.dispatchEvent(new PopStateEvent('popstate')));
+    await page.waitForTimeout(1200);
+    check('the tour does not drag the user back', page.url().replace(APP, '') === '/incidents', page.url());
+    check('the tour ends when the user is moved elsewhere', await page.evaluate(() => !window.__tourActive()));
+    await page.context().close();
+  }
+
   await browser.close();
   console.log(`\n${failed ? `${failed} failed` : 'All passed'}`);
   process.exit(failed ? 1 : 0);

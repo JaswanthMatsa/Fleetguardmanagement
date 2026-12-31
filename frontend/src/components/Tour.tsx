@@ -26,9 +26,16 @@ export const Tour = () => {
   const layer = useRef<HTMLDivElement>(null);
 
   // Take the user to the page first, so they see the real screen with their own data in it.
-  useEffect(() => { if (stop && pathname !== stop.route) navigate(stop.route); }, [stop, pathname, navigate]);
+  // Once he has arrived, any further move is somebody else's - the user, or a redirect - and the
+  // tour gets out of the way rather than dragging them back.
+  const arrived = useRef<string | null>(null);
+  useEffect(() => {
+    if (!stop) { arrived.current = null; return; }
+    if (pathname === stop.route) { arrived.current = stop.id; return; }
+    if (arrived.current === stop.id) { endTour(); return; }
+    navigate(stop.route);
+  }, [stop, pathname, navigate]);
 
-  // Buddy stands beside whatever is being pointed at.
   // Buddy stands on the far side of the bubble from the ring, so he presents the card rather
   // than hiding behind it. His container is 240px wide and centres him, hence the half-width.
   useEffect(() => {
@@ -118,7 +125,7 @@ export const Tour = () => {
       />
       <div
         data-tour-bubble
-        role="dialog"
+        role="group"
         aria-label={t('Guard Buddy')}
         className="pointer-events-auto absolute flex flex-col gap-3 rounded-3xl border border-line bg-base p-5 shadow-lift"
         style={{ left, top, width: BUBBLE }}
