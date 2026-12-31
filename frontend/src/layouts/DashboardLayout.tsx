@@ -11,15 +11,16 @@ import { useServer } from '../lib/wake';
 import { ServerNotice } from '../components/ServerNotice';
 import { label, short } from '../lib/format';
 import { calm, gsap, useGSAP } from '../lib/motion';
-import { SEES_FLEET, SEES_ROAD, STAFF } from '../lib/roles';
+import { SEES_FLEET, SEES_ROAD } from '../lib/roles';
 import { GuestBar } from '../components/GuestBar';
 import { t, useLang } from '../lib/i18n';
 import { LanguageSwitch } from '../components/LanguageSwitch';
+import { Atmosphere } from '../components/Atmosphere';
 
 const NAV = [
   { group: '', items: [{ to: '/', icon: House, text: 'Home', roles: SEES_ROAD }, { to: '/cab', icon: Gauge, text: 'Drive', roles: ['DRIVER'] }] },
   { group: 'On the road', items: [{ to: '/tracking', icon: Map, text: 'Live', roles: SEES_ROAD }, { to: '/incidents', icon: AlertTriangle, text: 'Incidents', roles: SEES_ROAD }, { to: '/trips', icon: Route, text: 'Trips', roles: [...SEES_ROAD, 'DRIVER'] }] },
-  { group: 'Fleet', items: [{ to: '/check', icon: Stethoscope, text: 'Vehicle check', roles: SEES_FLEET }, { to: '/vehicles', icon: Truck, text: 'Vehicles', roles: SEES_FLEET }, { to: '/drivers', icon: Users, text: 'Drivers', roles: SEES_FLEET }, { to: '/copilot', icon: MessageCircleQuestion, text: 'Ask Buddy', roles: SEES_FLEET }, { to: '/settings', icon: Settings, text: 'Settings', roles: STAFF }] }
+  { group: 'Fleet', items: [{ to: '/check', icon: Stethoscope, text: 'Vehicle check', roles: SEES_FLEET }, { to: '/vehicles', icon: Truck, text: 'Vehicles', roles: SEES_FLEET }, { to: '/drivers', icon: Users, text: 'Drivers', roles: SEES_FLEET }, { to: '/copilot', icon: MessageCircleQuestion, text: 'Ask Buddy', roles: SEES_FLEET }, { to: '/settings', icon: Settings, text: 'Settings', roles: SEES_FLEET }] }
 ];
 
 const Loading = () => <div className="mx-auto w-full max-w-[1480px] space-y-5 p-4 md:p-8" role="status" aria-label="Loading"><Skeleton className="h-10 w-56" /><Skeleton className="h-64" /><div className="grid gap-5 md:grid-cols-3"><Skeleton className="h-40" /><Skeleton className="h-40" /><Skeleton className="h-40" /></div></div>;
@@ -42,6 +43,7 @@ export const DashboardLayout = () => {
 
   return (
     <div className="flex h-dvh overflow-hidden">
+      <Atmosphere />
       {open && <div className="fixed inset-0 z-[600] bg-ink/40 lg:hidden" onClick={() => setOpenAt(null)} />}
       <aside className={`fixed inset-y-0 left-0 z-[700] flex w-60 flex-col bg-base transition-[translate,visibility] lg:visible lg:static lg:z-auto lg:translate-x-0 lg:border-r lg:border-line ${open ? 'shadow-lift' : 'invisible -translate-x-full'}`}>
         <div className="display flex h-20 shrink-0 items-center gap-2.5 px-6 text-2xl font-semibold"><ShieldCheck className="size-6 text-c1" /> FleetGuard</div>

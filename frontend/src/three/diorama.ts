@@ -96,6 +96,37 @@ export const createDiorama = (box: HTMLElement, still: boolean, on: { hover: (r:
   const stage = createStage(box, {
     fov: 30, fps: 60, dpr: 1.75, still, lost: on.lost,
     frame: (t, dt) => {
+      // Weather first, so the island below is lit and veiled before anything else moves.
+      const wet = sky === 'rain' || sky === 'storm';
+      const snowing = sky === 'snow';
+      const dark = sky === 'night' || sky === 'storm';
+      const want = wet || snowing ? 0.5 * power : 0;
+      fallMat.opacity = ease(fallMat.opacity, want, 4, dt || 1);
+      weatherBits.visible = fallMat.opacity > 0.01;
+      if (weatherBits.visible) {
+        fallMat.color.set(snowing ? '#ffffff' : '#bcd6f5');
+        fallMat.size = snowing ? 0.075 : 0.05;
+        const at = fall.getAttribute('position') as THREE.BufferAttribute;
+        const speed = snowing ? 0.9 : 7.5;
+        for (let i = 0; i < FALL; i++) {
+          let y = at.getY(i) - speed * (dt || 0.016);
+          let x = at.getX(i) + lean * (snowing ? 0.6 : 1.4) * (dt || 0.016);
+          if (y < -0.2) { y = 7; x = (Math.random() - 0.5) * 11; }
+          if (x > 5.5) x = -5.5;
+          at.setXY(i, x, y);
+        }
+        at.needsUpdate = true;
+      }
+      // Distance fog for mist and storms, and lamps on the trucks after dark.
+      const haze = sky === 'fog' ? 0.085 * power : sky === 'storm' ? 0.05 * power : dark ? 0.03 * power : 0;
+      if (haze > 0 || stage.scene.fog) {
+        const f = (stage.scene.fog ??= new THREE.FogExp2('#dfe6ee', 0));
+        (f as THREE.FogExp2).density = ease((f as THREE.FogExp2).density, haze, 3, dt || 1);
+        (f as THREE.FogExp2).color.lerp(new THREE.Color(dark ? '#5a6478' : '#dfe6ee'), 0.05);
+        if ((f as THREE.FogExp2).density < 0.002 && haze === 0) stage.scene.fog = null;
+      }
+      headlamps.intensity = ease(headlamps.intensity, dark ? 2.4 * power : sky === 'fog' ? 1.4 * power : 0, 3, dt || 1);
+
       world.rotation.y = ease(world.rotation.y, -0.35 + pointer.x * 0.22 + (still ? 0 : Math.sin(t * 0.12) * 0.06), 3, dt || 1);
       world.rotation.x = ease(world.rotation.x, pointer.y * 0.07, 3, dt || 1);
       beacon.scale.setScalar(1 + (still ? 0 : Math.sin(t * 2.4) * 0.08));
@@ -109,6 +140,23 @@ export const createDiorama = (box: HTMLElement, still: boolean, on: { hover: (r:
       } else if (hovered) { hovered = null; on.hover(null, 0, 0); }
     }
   });
+  // ---- weather over the island ------------------------------------------------------------
+  // Added to the existing scene rather than replacing anything: the island, the road, the trucks
+  // and the camera are untouched, and with no weather the scene draws exactly as it did before.
+  const fall = new THREE.BufferGeometry();
+  const FALL = 260;
+  const seed = new Float32Array(FALL * 3);
+  for (let i = 0; i < FALL; i++) seed.set([(Math.random() - 0.5) * 11, Math.random() * 7, (Math.random() - 0.5) * 11], i * 3);
+  fall.setAttribute('position', new THREE.BufferAttribute(seed, 3));
+  const fallMat = new THREE.PointsMaterial({ color: '#cfe0f5', size: 0.055, transparent: true, opacity: 0, depthWrite: false });
+  const weatherBits = new THREE.Points(fall, fallMat);
+  weatherBits.visible = false;
+  world.add(weatherBits);
+  const headlamps = new THREE.PointLight('#ffe0ad', 0, 9, 2);
+  headlamps.position.set(0, 1.4, 0);
+  world.add(headlamps);
+  let sky: string | null = null, power = 0.7, lean = 0;
+
   stage.scene.add(world);
   const frameUp = () => { const wide = box.clientWidth / Math.max(1, box.clientHeight); const d = wide > 1.15 ? 1 : 1.15 / wide; stage.camera.position.set(0, 8.2 * d, 13.6 * d); stage.camera.lookAt(0, -0.15, 0); };
   frameUp();
@@ -123,7 +171,16 @@ export const createDiorama = (box: HTMLElement, still: boolean, on: { hover: (r:
   box.addEventListener('click', click);
   const drop = (k: Truck) => { world.remove(k.group, k.link, k.dot); for (const x of [k.group, k.link, k.dot]) x.traverse((c) => { if (c instanceof THREE.Mesh || c instanceof THREE.Line) { c.geometry.dispose(); [c.material].flat().forEach((m) => { if (m !== cream) m.dispose(); }); } }); };
 
+  /** Called when the sky changes. With null the scene goes back to the way it was. */
+  const setWeather = (w: { sky: string; strength: number; windFrom: number } | null) => {
+    sky = w?.sky ?? null;
+    power = w?.strength ?? 0.7;
+    lean = w ? Math.sin(((w.windFrom + 180) * Math.PI) / 180) * 2.4 : 0;
+    if (still) stage.wake();
+  };
+
   return {
+    setWeather,
     update: (rigs: Rig[]) => {
       const some = rigs.slice(0, 8), ids = new Set(some.map((r) => r.id));
       trucks.forEach((k, id) => { if (!ids.has(id)) { drop(k); trucks.delete(id); } });

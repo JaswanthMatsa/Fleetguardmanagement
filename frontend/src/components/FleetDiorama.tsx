@@ -6,6 +6,7 @@ import { calm } from '../lib/motion';
 import { toneOf } from '../lib/mood';
 import type { Safety, Telemetry } from '../lib/live';
 import type { createDiorama, Rig } from '../three/diorama';
+import { useSky } from '../lib/weather';
 import { can3d } from '../three/support';
 
 const FLAT = { good: '#8fae7f', warn: '#e0a63f', bad: '#cf6643', mute: '#c9bda9' };
@@ -18,6 +19,7 @@ export const FleetDiorama = ({ fleet, safety, className = '' }: { fleet?: Teleme
   const [state, setState] = useState<'loading' | 'on' | 'flat'>('loading');
   const [tip, setTip] = useState<{ rig: Rig; x: number; y: number } | null>(null);
   const navigate = useNavigate();
+  const sky = useSky();
   const go = useRef(navigate);
   useEffect(() => { go.current = navigate; });
 
@@ -41,6 +43,7 @@ export const FleetDiorama = ({ fleet, safety, className = '' }: { fleet?: Teleme
     }).catch(() => { if (!gone) setState('flat'); });
     return () => { gone = true; art.current?.dispose(); art.current = null; };
   }, [interactive]);
+  useEffect(() => { art.current?.setWeather(sky); }, [sky, state]);
 
   return (
     <div className={`relative ${className}`} role="img" aria-label={interactive ? rigs.map((r) => `${r.label}: ${tr(WORDS[r.tone])}`).join('; ') || tr('No vehicles') : 'Clay model of trucks on a road'}>
