@@ -94,11 +94,17 @@ export const createAccessories = (head: THREE.Group, arms: THREE.Group[], root: 
   const canopy = new THREE.Group();
   canopy.rotation.y = Math.PI;
   canopy.add(bladeMesh, veins);
-  // A leaf is held by its stalk, at the edge. It hangs from the base of the blade, in front of
-  // Buddy and angled down towards his raised hand, where it reads against the page behind him.
-  const stem = mesh(new THREE.CylinderGeometry(0.05, 0.075, 1.5, 10), keep(clay('#5d8544')), [0, -0.46, LEN * 0.5 + 0.22]);
-  stem.rotation.x = 0.95;
-  leaf.add(canopy, stem);
+  leaf.add(canopy);
+
+  // The stalk is not part of the leaf: it is drawn between the canopy and whichever hand is
+  // holding it, every frame, so it always reaches the hand instead of lying across his head.
+  // A unit-height cylinder standing on the origin, so it can be stretched and aimed.
+  const stemGeo = new THREE.CylinderGeometry(0.05, 0.08, 1, 10);
+  const stem = mesh(stemGeo, keep(clay('#5d8544')), [0, 0, 0]);
+  stem.visible = false;
+  root.add(stem);
+  kit.push(stem);
+  const hand = arms[0].children[1];   // the ball at the end of the raised arm
   leaf.position.set(0.15, 1.1, 0.1);
   leaf.visible = false;
   root.add(leaf);
@@ -198,15 +204,15 @@ export const createAccessories = (head: THREE.Group, arms: THREE.Group[], root: 
   arms[1].add(star);
   kit.push(star);
 
-  const cloud = new THREE.Group();                       // a small cloud to lean on
+  const cloud = new THREE.Group();                       // the overcast, sitting over his head
   const cloudMat = keep(clay('#dce7f4', { roughness: 0.95 }));
-  for (const [x, y, z, r] of [[0, 0, 0, 0.66], [0.54, -0.09, 0.07, 0.49], [-0.52, -0.1, -0.03, 0.46], [0.15, 0.26, -0.1, 0.42], [-0.22, 0.22, 0.08, 0.37]] as const) {
+  for (const [x, y, z, r] of [[0, 0, 0, 0.58], [0.5, -0.08, 0.06, 0.43], [-0.48, -0.09, -0.03, 0.41], [0.14, 0.23, -0.09, 0.37], [-0.2, 0.2, 0.07, 0.33]] as const) {
     cloud.add(mesh(new THREE.SphereGeometry(r, 14, 10), cloudMat, [x, y, z]));
   }
-  cloud.position.set(1.12, -0.05, -0.05);
+  cloud.position.set(0.05, 3.05, -0.55);
   cloud.visible = false;
   root.add(cloud);
   kit.push(cloud);
 
-  return { leaf, shades, winter, cap, snowCap, lantern, fan, star, cloud, drops, lampLight, starLight, blades, flame, mats, kit };
+  return { leaf, stem, hand, shades, winter, cap, snowCap, lantern, fan, star, cloud, drops, lampLight, starLight, blades, flame, mats, kit };
 };

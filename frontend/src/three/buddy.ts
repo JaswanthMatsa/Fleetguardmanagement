@@ -12,6 +12,9 @@ export type Act = 'wave' | 'helmet' | 'steer' | 'notebook' | 'celebrate' | 'poke
  * Which layer owns the body at this moment. A critical alert outranks everything, and weather
  * never interrupts a warning. Lower numbers win.
  */
+const UP = new THREE.Vector3(0, 1, 0);
+const HAND = new THREE.Vector3(), TOP = new THREE.Vector3(), SPAN = new THREE.Vector3();
+
 const RANK = { alert: 0, notice: 1, chat: 2, act: 3, weather: 4, idle: 5 };
 
 /** What each sky asks Buddy to carry. */
@@ -162,6 +165,21 @@ export const createBuddy = (box: HTMLElement, still: boolean, lost: () => void) 
       // ---- the leaf umbrella -----------------------------------------------------------------
       const leafOn = holding === 'leaf' && t >= noticeUntil;
       const grown = fade(kit.leaf, leafOn, dt);
+      fade(kit.stem, leafOn, dt);
+      if (leafOn) {
+        // Both ends in root space: just under the middle of the canopy, and the hand itself.
+        kit.hand.getWorldPosition(HAND);
+        root.worldToLocal(HAND);
+        HAND.z += 0.16;                       // in front of the hand, as if gripped
+        // The top end is taken from the canopy's near edge on the hand's side, and well forward,
+        // so the stalk runs in front of his head rather than disappearing behind it.
+        TOP.set(kit.leaf.position.x - 0.5, kit.leaf.position.y - 0.25, kit.leaf.position.z + 0.85);
+        SPAN.subVectors(HAND, TOP);
+        const reach = SPAN.length();
+        kit.stem.position.copy(TOP).addScaledVector(SPAN, 0.5);
+        kit.stem.quaternion.setFromUnitVectors(UP, SPAN.normalize());
+        kit.stem.scale.set(1, reach, 1);
+      }
       if (grown > 0.02) {
         // It rides above the head, tipped into the wind and angled a little more in a storm.
         const gust = weather?.sky === 'storm' ? Math.sin(t * 3.1) * 0.12 : Math.sin(t * 1.1) * 0.04;
@@ -205,7 +223,7 @@ export const createBuddy = (box: HTMLElement, still: boolean, lost: () => void) 
       fade(kit.winter, holding === 'winter', dt);
       fade(kit.cap, holding === 'winter', dt);
       fade(kit.cloud, holding === 'cloud', dt);
-      if (kit.cloud.visible) kit.cloud.position.y = 0.5 + Math.sin(t * 0.9) * 0.08;
+      if (kit.cloud.visible) kit.cloud.position.y = 3.05 + Math.sin(t * 0.9) * 0.09;   // drifting overhead
 
       const lanternOn = fade(kit.lantern, holding === 'lantern', dt);
       kit.lampLight.intensity = lanternOn * (1.6 + Math.sin(t * 2.4) * 0.3);
