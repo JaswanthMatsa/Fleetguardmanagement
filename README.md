@@ -51,6 +51,10 @@ More in [ARCHITECTURE.md](ARCHITECTURE.md).
 | ![Live tracking](docs/images/live.png) **Live tracking** | ![Vehicle check](docs/images/vehicle-check.png) **Vehicle check** |
 | ![Simulator](docs/images/simulator.png) **What-if simulator** | ![Assistant](docs/images/copilot.png) **Assistant** |
 
+## A tour, if you ask for one
+
+Ask Guard Buddy to show you around, by typing it or from the "Show me around" chip, and he walks you through the app a place at a time. He goes to each one, rings it so you can see where it is, and says in a line or two what it is for. Back, Next and Skip, and clicking anything yourself ends it. It never starts on its own, and a critical safety warning stops it at once.
+
 ## Weather mode
 
 Off by default; switched on under **Settings → Weather** as live weather for the fleet's city or a condition you pick. Twelve of them — sunny, cloudy, rain, thunderstorm, snow, fog, wind, sunrise, sunset, night, after rain and extreme heat — each with its own light, particles and strength. The dashboard behind it does not change.

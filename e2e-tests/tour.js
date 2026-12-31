@@ -180,6 +180,16 @@ const WHO = { id: 'u1', name: 'Test Manager', email: 'manager@fleetguard.ai', ro
     await page.context().close();
   }
 
+  // ---- Task 6: it stays out of the way until it is asked for ---------------------------------
+  {
+    const page = await open();
+    await page.waitForTimeout(2500);
+    check('no tour chrome before it is asked for', await page.locator('[data-tour-ring], [data-tour-bubble]').count() === 0);
+    check('Buddy is not moved', await page.locator('[data-buddy]').evaluate((e) => !e.style.transform || e.style.transform === 'translate(0px, 0px)'));
+    check('no page errors', page.problems.length === 0, page.problems.join(' | '));
+    await page.context().close();
+  }
+
   await browser.close();
   console.log(`\n${failed ? `${failed} failed` : 'All passed'}`);
   process.exit(failed ? 1 : 0);
