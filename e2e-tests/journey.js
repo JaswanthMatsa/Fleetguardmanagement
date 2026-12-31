@@ -179,7 +179,9 @@ const around = (path, n) => {
     check('a new destination plans again', /Mumbai/.test(await page.locator('ol').innerText()) && Number((await cell(page, 'Distance')).replace(/\D/g, '')) > 800);
     check('nothing about the trip is stored', !(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).match(/Mumbai|slept|Jaipur/));
     check('no errors in the page', page.problems.length === 0, page.problems.join(' | '));
-    await page.goto(`${APP}/trips`);
+    await page.evaluate(() => { document.querySelector('[aria-label="Zoom in"]').click(); setTimeout(() => document.querySelector('main a[href="/trips"]').click(), 60); });
+    await page.waitForURL('**/trips'); await page.waitForTimeout(600);
+    check('leaving in the middle of a zoom is clean', page.problems.length === 0, page.problems.join(' | '));
     await page.context().close();
   }
 

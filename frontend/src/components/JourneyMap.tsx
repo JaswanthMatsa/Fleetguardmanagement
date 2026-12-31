@@ -71,7 +71,12 @@ export const JourneyMap = () => {
     const ro = new ResizeObserver(() => m.invalidateSize());
     ro.observe(box.current);
     map.current = m;
-    return () => { ro.disconnect(); m.remove(); map.current = null; };
+    return () => {
+      ro.disconnect();
+      // Leaflet ends a zoom with a timer it does not cancel, and on a map that is gone that timer throws.
+      Object.assign(m, { _animatingZoom: false });
+      m.remove(); map.current = null;
+    };
   }, []);
 
   const route = plan?.route;
