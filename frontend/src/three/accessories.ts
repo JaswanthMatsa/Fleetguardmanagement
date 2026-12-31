@@ -89,9 +89,16 @@ export const createAccessories = (head: THREE.Group, arms: THREE.Group[], root: 
   const leaf = new THREE.Group();
   const bladeMesh = mesh(blade.geometry, leafGreen, [0, 0, 0]);
   const veins = new THREE.LineSegments(leafVeins(LEN, WIDE, CURL, blade.widthAt), keep(new THREE.LineBasicMaterial({ color: '#3f7a39', transparent: true, opacity: 0.55 })));
-  const stem = mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 8), keep(clay('#6b8f4e')), [0, -0.3, -LEN * 0.5 - 0.3]);
-  stem.rotation.x = Math.PI / 2.6;
-  leaf.add(bladeMesh, veins, stem);
+  // The blade is built with its base at -z. Turned round, the base - and the stalk hanging from
+  // it - comes down in front of Buddy where his hand is, instead of disappearing behind his back.
+  const canopy = new THREE.Group();
+  canopy.rotation.y = Math.PI;
+  canopy.add(bladeMesh, veins);
+  // A leaf is held by its stalk, at the edge. It hangs from the base of the blade, in front of
+  // Buddy and angled down towards his raised hand, where it reads against the page behind him.
+  const stem = mesh(new THREE.CylinderGeometry(0.05, 0.075, 1.5, 10), keep(clay('#5d8544')), [0, -0.46, LEN * 0.5 + 0.22]);
+  stem.rotation.x = 0.95;
+  leaf.add(canopy, stem);
   leaf.position.set(0.15, 1.1, 0.1);
   leaf.visible = false;
   root.add(leaf);
@@ -160,42 +167,43 @@ export const createAccessories = (head: THREE.Group, arms: THREE.Group[], root: 
   const fan = new THREE.Group();                         // hand fan for the heat
   const blades = new THREE.Group();
   for (let i = 0; i < 4; i++) {
-    const b = mesh(new THREE.BoxGeometry(0.26, 0.02, 0.09), keep(clay('#eaeef2')), [0, 0, 0]);
+    const b = mesh(new THREE.BoxGeometry(0.46, 0.03, 0.15), keep(clay('#8fc4e8')), [0, 0, 0]);
     b.rotation.y = (i * Math.PI) / 2;
-    b.position.set(Math.cos((i * Math.PI) / 2) * 0.13, 0, Math.sin((i * Math.PI) / 2) * 0.13);
+    b.position.set(Math.cos((i * Math.PI) / 2) * 0.22, 0, Math.sin((i * Math.PI) / 2) * 0.22);
     blades.add(b);
   }
-  fan.add(blades, mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 8), keep(clay('#8fa0ae')), [0, -0.18, 0]));
+  fan.add(blades, mesh(new THREE.SphereGeometry(0.09, 12, 10), keep(clay('#4a6880')), [0, 0, 0]));
+  fan.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.44, 10), keep(clay('#4a6880')), [0, -0.3, 0]));
   fan.visible = false;
-  fan.position.set(0, -0.78, 0.14);
+  fan.position.set(0, -0.8, 0.2);
   arms[1].add(fan);
   kit.push(fan);
 
   // A five-pointed star for the night, extruded from a shape so it reads from any angle.
   const star = new THREE.Group();
-  const starMat = keep(clay('#ffe9a8', { emissive: '#ffcf5c', emissiveIntensity: 1.1 }));
+  const starMat = keep(clay('#ffc62e', { emissive: '#ffa400', emissiveIntensity: 1.8, roughness: 0.35 }));
   const spike = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 0.07 : 0.17;
+    const r = i % 2 ? 0.13 : 0.31;
     const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
     const x = Math.cos(a) * r, y = Math.sin(a) * r;
     if (i === 0) spike.moveTo(x, y); else spike.lineTo(x, y);
   }
   spike.closePath();
-  star.add(mesh(new THREE.ExtrudeGeometry(spike, { depth: 0.04, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }), starMat, [0, 0, 0]));
-  const starLight = new THREE.PointLight('#ffd98a', 0, 2.4, 2);
+  star.add(mesh(new THREE.ExtrudeGeometry(spike, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }), starMat, [0, 0, 0]));
+  const starLight = new THREE.PointLight('#ffc44d', 0, 3.4, 2);
   star.add(starLight);
   star.visible = false;
-  star.position.set(0, -0.72, 0.16);
+  star.position.set(0, -0.8, 0.22);
   arms[1].add(star);
   kit.push(star);
 
   const cloud = new THREE.Group();                       // a small cloud to lean on
-  const cloudMat = keep(clay('#f2f5f9', { roughness: 0.95 }));
-  for (const [x, y, z, r] of [[0, 0, 0, 0.34], [0.3, -0.04, 0.04, 0.26], [-0.28, -0.05, -0.02, 0.24], [0.08, 0.12, -0.06, 0.22]] as const) {
+  const cloudMat = keep(clay('#dce7f4', { roughness: 0.95 }));
+  for (const [x, y, z, r] of [[0, 0, 0, 0.66], [0.54, -0.09, 0.07, 0.49], [-0.52, -0.1, -0.03, 0.46], [0.15, 0.26, -0.1, 0.42], [-0.22, 0.22, 0.08, 0.37]] as const) {
     cloud.add(mesh(new THREE.SphereGeometry(r, 14, 10), cloudMat, [x, y, z]));
   }
-  cloud.position.set(1.15, 0.5, 0.1);
+  cloud.position.set(1.12, -0.05, -0.05);
   cloud.visible = false;
   root.add(cloud);
   kit.push(cloud);
