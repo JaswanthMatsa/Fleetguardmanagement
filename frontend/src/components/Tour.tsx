@@ -4,7 +4,7 @@ import { calm } from '../lib/motion';
 import { t } from '../lib/i18n';
 import { Button } from './ui';
 
-interface Box { x: number; y: number; w: number; h: number }
+interface Box { id: string; x: number; y: number; w: number; h: number }
 
 const GAP = 12;        // breathing room between the ring and the bubble
 const BUBBLE = 320;    // the bubble's width, so it can be flipped before it is painted
@@ -21,14 +21,14 @@ export const Tour = () => {
   // Follow the target: it moves when the window is resized, when the page scrolls, and when the
   // thing itself changes size.
   useLayoutEffect(() => {
-    if (!stop) { setBox(null); return; }
+    if (!stop) return;
     let alive = true;
     const measure = () => {
       if (!alive) return;
       const el = targetOf(stop);
       if (!el) { endTour(); return; }
       const r = el.getBoundingClientRect();
-      setBox({ x: r.x, y: r.y, w: r.width, h: r.height });
+      setBox({ id: stop.id, x: r.x, y: r.y, w: r.width, h: r.height });
     };
     measure();
     const el = targetOf(stop);
@@ -54,7 +54,8 @@ export const Tour = () => {
     return () => window.removeEventListener('keydown', key);
   }, [active]);
 
-  if (!stop || !box) return null;
+  // A box left over from the previous stop is ignored, so nothing flashes in the old place.
+  if (!stop || box?.id !== stop.id) return null;
 
   // The bubble sits to the right of the target, and flips to the left when it would not fit.
   const right = box.x + box.w + GAP + BUBBLE < window.innerWidth;
