@@ -195,6 +195,19 @@ const around = (path, n) => {
     await page.context().close();
   }
 
+  // Changing the destination while the first answer is still on its way counts too.
+  {
+    let first = true;
+    const page = await open({ over: { route: async (json, body) => { const slow = first; first = false; if (slow) await new Promise((r) => setTimeout(r, 1200)); return json(road(body.points)); }, facilities: (json, body) => json(body.paths.map((p) => [...around(p, 1), { ...around(p, 1)[5], id: 'w9' }])) } });
+    await choose(page, 'From', 'Delhi'); await choose(page, 'To', 'Mumbai');
+    await page.getByRole('button', { name: 'Generate Smart Trip' }).click(); await page.waitForTimeout(100);
+    await choose(page, 'To', 'Jaipur');
+    await page.waitForSelector('dl'); await page.waitForTimeout(1800);
+    check('a change made while loading is planned', Number((await cell(page, 'Distance')).replace(/\D/g, '')) < 400, await cell(page, 'Distance'));
+    check('a place mapped twice is offered once', await page.locator('ol ul > li', { hasText: 'Hotel 1' }).count() === 1);
+    await page.context().close();
+  }
+
   // Services that are down
   {
     const no = (json) => json({ error: 'x' }, 503);

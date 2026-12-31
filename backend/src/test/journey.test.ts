@@ -9,7 +9,7 @@ const fails = async (p: Promise<unknown>) => p.then(() => null, (e) => e);
 
 // Stand-ins for the outside services, answering in their real formats.
 const asked: string[] = [];
-let down = false, noRoad = false;
+let down = false, noRoad = false, moved = 0;
 const road = Array.from({ length: 300 }, (_, i) => [77 + i * 0.01, 28 - i * 0.005 + (i % 2) * 1e-6]);
 const HOUR = 3_600_000, soon = Math.ceil(Date.now() / HOUR) * HOUR + 3 * HOUR;
 const server = http.createServer((req, res) => {
@@ -18,7 +18,7 @@ const server = http.createServer((req, res) => {
     const send = (o: unknown, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (down) return send({}, 504);
     if (url.startsWith('/api')) return send({ features: [{ geometry: { coordinates: [75.8, 26.9] }, properties: { name: 'Jaipur', state: 'Rajasthan', countrycode: 'IN' } }, { geometry: { coordinates: [75.8, 26.9] }, properties: { name: 'Jaipur', state: 'Rajasthan', countrycode: 'IN' } }, { geometry: { coordinates: [70, 30] }, properties: { name: 'Elsewhere', countrycode: 'PK' } }] });
-    if (url.startsWith('/route')) return noRoad ? send({ code: 'NoRoute' }, 400) : send({ routes: [{ geometry: { coordinates: road }, legs: [{ distance: 100_000, duration: 5400 }, { distance: 150_000, duration: 9000 }] }] });
+    if (url.startsWith('/route')) return noRoad ? send({ code: 'NoRoute' }, 400) : send({ waypoints: [{ distance: 12 }, { distance: moved }], routes: [{ geometry: { coordinates: road }, legs: [{ distance: 100_000, duration: 5400 }, { distance: 150_000, duration: 9000 }] }] });
     if (url.startsWith('/table')) return send({ durations: [[0, 600, 300, null], [600, 0, 1, 1], [300, 660, 0, 1], [1, 1, 1, 0]] });
     if (url.startsWith('/overpass')) return send({ elements: [
       { type: 'group', id: 1, tags: { n: '0' } }, { type: 'node', id: 1, lat: 28, lon: 77, tags: { amenity: 'restaurant', name: 'Old Rao Dhaba', toilets: 'yes', opening_hours: '24/7' } }, { type: 'node', id: 2, lat: 28, lon: 77, tags: { amenity: 'restaurant' } },
@@ -62,6 +62,10 @@ server.listen(0, async () => {
   noRoad = true;
   const none = await fails(route([[8, 77], [11, 92]]));
   check('no road is said plainly, not drawn', none?.status === 422, none);
+  noRoad = false; moved = 480_000;
+  const island = await fails(route([[11.66, 92.74], [13.08, 80.27]]));
+  check('an island is not moved to the mainland', island?.status === 422, island);
+  moved = 0;
   noRoad = false; down = true;
   const gone = await fails(route([[20, 77], [21, 78]]));
   check('routing down: an error, never a straight line', gone?.status === 503, gone);

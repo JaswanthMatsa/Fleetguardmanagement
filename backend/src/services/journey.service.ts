@@ -132,6 +132,8 @@ export const route = (points: Point[]): Promise<Route> => memory.route.get(point
   if (ENV.OSRM_BASE_URL) {
     try {
       const { data } = await gates.osrm.run(() => axios.get(`${ENV.OSRM_BASE_URL}/route/v1/driving/${points.map(lonLat).join(';')}`, { params: { overview: 'full', geometries: 'geojson', steps: false }, timeout: 15_000, headers: AGENT }));
+      // It starts from the nearest road however far that is. From an island that would be another country.
+      if (data.waypoints?.some((w: any) => w.distance > 10_000)) throw { response: { data: { code: 'NoSegment' } } };
       return finish(data.routes[0].geometry.coordinates, data.routes[0].legs, 'osrm');
     } catch (e: any) { refused ||= ['NoRoute', 'NoSegment'].includes(e?.response?.data?.code); log('OSRM', e); }
   }

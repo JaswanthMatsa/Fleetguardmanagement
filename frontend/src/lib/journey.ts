@@ -193,7 +193,9 @@ export const placesFor = (stop: Stop, s = state): Facility[] => {
     const open = openAt(r.hours, stop.arrive + ((km - stop.km) / 60) * 3_600_000), extra = s.extra[r.id];
     const suits = stop.kind === 'overnight' ? (r.kind === 'stay' ? -14 : 0) : r.kind === 'dhaba' ? -2 : r.kind === 'rest' ? -1.5 : r.kind === 'parking' ? 3 : r.kind === 'stay' ? 2 : 0;
     return { ...r, km, off, open, extra, score: off / 90 + Math.abs(km - stop.km) * 0.45 + suits - r.has.length * 0.6 + (open === false ? 18 : open ? -2 : 0) + (extra ?? 0) * 0.9 };
-  }).filter((f) => f.off <= 1200).sort((a, b) => a.score - b.score);
+  }).filter((f) => f.off <= 1200).sort((a, b) => a.score - b.score)
+    // A place drawn as a point and again as a building is one place.
+    .filter((f, i, all) => !f.name || !all.slice(0, i).some((x) => x.name === f.name && x.kind === f.kind && kmBetween([x.lat, x.lng], [f.lat, f.lng]) < 0.5));
   rankCache.set(stop, { pool: s.pool, extra: s.extra, list });
   return list;
 };
@@ -220,7 +222,7 @@ export const edit = (patch: Partial<Form>) => {
   const form = { ...state.form, ...patch }, moved = 'from' in patch || 'to' in patch;
   set({ form, error: '' });
   // Before the first plan nothing is asked for until the button is pressed.
-  if (!state.plan || !form.from || !form.to) return;
+  if (!(state.plan || state.busy) || !form.from || !form.to) return;
   if (moved) { set({ plan: null, pool: [], extra: {}, passed: [], sky: {}, selected: null, focus: null }); void replan([], form); return; }
   clearTimeout(later);
   later = setTimeout(() => void replan(), 450); // a slider being dragged is one change, not ten
