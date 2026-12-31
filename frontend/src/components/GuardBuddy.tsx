@@ -12,6 +12,7 @@ import { Heard, MicButton, VoiceBar } from './VoiceBar';
 import { getLang, t, useLang } from '../lib/i18n';
 import { useSpeech } from '../lib/speech';
 import { useSky } from '../lib/weather';
+import { startTour, tourTaken, useTour } from '../lib/tour';
 
 type Buddy = ReturnType<typeof createBuddy>;
 const FLAT: Record<Mood, string> = { calm: '#8fae7f', watch: '#e0a63f', think: '#e0a63f', alert: '#cf6643', away: '#c9bda9' };
@@ -23,6 +24,7 @@ const TIPS: Record<string, [string, string[]]> = {
   '/tracking': ['Press Demo to watch one minute of a driver getting tired, warned and recovering.', ['What should I do first after a fatigue alert?', 'Why did the siren wait while the driver was turning?']],
   '/check': ['A low risk never replaces a scheduled inspection.', ['How do I find an air leak?', 'The engine is running hot. What now?']],
   '/incidents': ['Mark an incident as seen, so that others know somebody has it.', ['How many open incidents are there?', 'What should I write when I close an incident?']],
+  '/trips/plan': ['Tell me what you need on the way and I will look near your breaks.', ['Find a dhaba nearby', 'Add a petrol pump', 'Find a hotel nearby', 'Recalculate my trip']],
   '/vehicles': ['Vehicle check shows which truck to look at more closely.', ['What is checked before every trip?', 'Which vehicle needs attention first?']],
   '/drivers': ['A fit check advises. It never blocks a trip.', ['Is any driver tired?', 'Will coffee keep a driver awake?']]
 };
@@ -34,9 +36,10 @@ export const GuardBuddy = () => {
   const { pathname } = useLocation();
   const { speaking, listening } = useSpeech();
   const sky = useSky();
+  const { buddyAt } = useTour();
   useLang();
   const navigate = useNavigate();
-  const box = useRef<HTMLDivElement>(null), buddy = useRef<Buddy | null>(null), drawer = useRef<HTMLDivElement>(null), log = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  const shell = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), buddy = useRef<Buddy | null>(null), drawer = useRef<HTMLDivElement>(null), log = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
   const [solid, setSolid] = useState(false);
   const [q, setQ] = useState('');
   const full = pathname === '/copilot';
@@ -59,6 +62,18 @@ export const GuardBuddy = () => {
   useEffect(() => { if (thinking) buddy.current?.act('notebook', 1.6); }, [thinking, solid]);
   useEffect(() => { if (driving) buddy.current?.act('steer', 2.4); }, [driving, solid]);
 
+  // While a tour is running he leaves his corner and stands by whatever he is describing.
+  useEffect(() => {
+    const el = shell.current;
+    if (!el) return;
+    gsap.killTweensOf(el);
+    gsap.set(el, { x: 0, y: 0 });  // measure from his own corner, so the move never accumulates
+    if (!buddyAt) return;
+    const home = el.getBoundingClientRect();
+    const to = { x: buddyAt.x - home.x, y: buddyAt.y - (home.y + home.height / 2) };
+    if (calm()) gsap.set(el, to); else gsap.to(el, { ...to, duration: 0.65, ease: 'power3.inOut' });
+  }, [buddyAt]);
+
   const show = open && !full;
   useGSAP(() => { if (show && !calm()) gsap.from(drawer.current, { y: 24, scale: 0.94, autoAlpha: 0, transformOrigin: window.innerWidth >= 1024 ? '0% 100%' : '100% 100%', duration: 0.42, clearProps: 'all' }); }, [show]);
   useEffect(() => { if (show) { const all = log.current?.querySelectorAll<HTMLElement>('[data-turn]'); const last = all?.[all.length - 1]; if (last) log.current!.scrollTo({ top: last.offsetTop - log.current!.offsetTop - 4, behavior: calm() ? 'auto' : 'smooth' }); } }, [show, turns]);
@@ -70,12 +85,13 @@ export const GuardBuddy = () => {
   }, [show]);
 
   const [tip, questions] = TIPS[pathname] ?? ['Ask me by voice or text, in Hindi or English.', FLEET_QUESTIONS];
+  const offerTour = !tourTaken();
   const names = (list: typeof bad) => list.map((t) => t.plateNumber).join(', ');
   const status = listening ? t('Listening') : mood === 'think' ? t('Looking it up') : mood === 'away' ? t('Reconnecting') : bad.length ? t('{name} needs you now', { name: names(bad) }) : warn.length ? t('Keeping an eye on {name}', { name: names(warn) }) : t(driving ? 'Everyone on the road is steady' : 'Nobody is driving right now');
   const submit = (e: FormEvent) => { e.preventDefault(); void ask(q); setQ(''); };
 
   return (
-    <div className={`${full ? 'max-lg:hidden' : ''} pointer-events-none fixed bottom-2 right-2 z-[500] flex flex-col items-end lg:bottom-[7.9rem] lg:left-0 lg:right-auto lg:w-60 lg:items-center`}>
+    <div data-buddy ref={shell} className={`${full ? 'max-lg:hidden' : ''} pointer-events-none fixed bottom-2 right-2 z-[500] flex flex-col items-end lg:bottom-[7.9rem] lg:left-0 lg:right-auto lg:w-60 lg:items-center`}>
       {show && (
         <section ref={drawer} aria-label="Guard Buddy" className="pointer-events-auto mb-1 flex max-h-[min(40rem,calc(100dvh-8rem))] w-[min(26rem,calc(100vw-1rem))] lg:fixed lg:bottom-5 lg:left-[15.75rem] lg:mb-0 lg:max-h-[min(42rem,calc(100dvh-2.5rem))] flex-col overflow-hidden rounded-3xl border border-line bg-base shadow-lift">
           <header className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
@@ -87,7 +103,7 @@ export const GuardBuddy = () => {
             {turns.length === 0 && (
               <div className="space-y-4 px-1">
                 <p className="text-ink-2">{t(tip)}</p>
-                <div className="space-y-2">{questions.map((x) => <button key={x} type="button" onClick={() => void ask(earLang() === 'hi' && getLang() === 'hi' ? t(x) : x)} className="lift block w-full rounded-2xl bg-surface px-4 py-3 text-left font-medium shadow-card">{t(x)}</button>)}</div>
+                <div className="space-y-2">{offerTour && <button type="button" onClick={() => { startTour(); openAssistant(false); }} className="lift block w-full rounded-2xl bg-sand px-4 py-3 text-left font-medium shadow-card">{t('Show me around')}</button>}{questions.map((x) => <button key={x} type="button" onClick={() => void ask(earLang() === 'hi' && getLang() === 'hi' ? t(x) : x)} className="lift block w-full rounded-2xl bg-surface px-4 py-3 text-left font-medium shadow-card">{t(x)}</button>)}</div>
               </div>
             )}
             {turns.slice(-4).map((t) => <Answer key={t.id} turn={t} compact onCite={(turn, n) => { const all = log.current?.querySelectorAll<HTMLElement>('[data-turn]'); const d = all?.[turns.slice(-4).indexOf(turn)]?.querySelector('details'); if (!d) return; d.open = true; d.querySelectorAll('article')[n - 1]?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); }} />)}

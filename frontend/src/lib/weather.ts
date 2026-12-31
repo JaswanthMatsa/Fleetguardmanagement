@@ -57,7 +57,7 @@ const CACHE_MS = 20 * 60 * 1000;
 const TIMEOUT_MS = 8000;
 
 /** Open-Meteo's WMO codes, grouped into the skies we can draw. */
-const fromCode = (code: number, day: boolean, wind: number): Sky => {
+export const fromCode = (code: number, day: boolean, wind: number): Sky => {
   if (code >= 95) return 'storm';
   if (code >= 85 || (code >= 71 && code <= 77)) return 'snow';
   if (code >= 80 || (code >= 61 && code <= 67) || (code >= 51 && code <= 57)) return 'rain';

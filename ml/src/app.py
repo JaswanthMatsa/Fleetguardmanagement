@@ -17,6 +17,7 @@ from fleetguard_ml.copilot import Copilot
 from fleetguard_ml.forecaster import Forecaster
 from fleetguard_ml.maintenance import MaintenanceModel
 from fleetguard_ml.paths import RESULTS
+from fleetguard_ml.sim.journey import plan
 
 load_env()  # before the copilot looks for keys
 app = FastAPI(title="FleetGuard ML service", version="2.0.0")
@@ -41,6 +42,19 @@ class Window(BaseModel):
     start_hour: float = Field(14.0, ge=0, le=24, description="Local hour at the end of the window")
     hours_driven: float = Field(0.0, ge=0, le=24)
     baseline: dict | None = Field(None, description="This driver's own usual: {'middle': {...}, 'spread': {...}}")
+
+
+class JourneyStop(BaseModel):
+    at: float = Field(ge=0, description="Minutes of driving from the start")
+    rest: float = Field(ge=5, le=1440, description="Minutes parked")
+
+
+class Journey(BaseModel):
+    depart_hour: float = Field(ge=0, le=24, description="Local hour")
+    slept: float = Field(ge=0, le=14, description="Hours slept last night")
+    driven: float = Field(0, ge=0, le=16, description="Hours already driven today")
+    drive_min: float = Field(gt=0, le=6000)
+    stops: list[JourneyStop] = Field(default_factory=list, max_length=20)
 
 
 class ContextDoc(BaseModel):
@@ -98,6 +112,12 @@ def forecast_drift():
     if not forecaster.available or forecaster.drift is None:
         raise HTTPException(503, "Forecast model not loaded")
     return forecaster.drift.report()
+
+
+@app.post("/journey")
+def journey(j: Journey):
+    """Rest breaks for a journey of hours. A simulation made before leaving, not a forecast from live readings."""
+    return plan(j.depart_hour, j.slept, j.driven, j.drive_min, [s.model_dump() for s in j.stops])
 
 
 @app.get("/maintenance/{vehicle}")
