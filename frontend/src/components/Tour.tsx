@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
-import { backStop, endTour, nextStop, STOPS, targetOf, useTour } from '../lib/tour';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { backStop, endTour, markTourTaken, nextStop, setBuddyAt, STOPS, targetOf, useTour } from '../lib/tour';
 import { calm } from '../lib/motion';
 import { t } from '../lib/i18n';
 import { Button } from './ui';
@@ -17,18 +18,53 @@ export const Tour = () => {
   const { active, index } = useTour();
   const stop = active ? STOPS[index] : null;
   const [box, setBox] = useState<Box | null>(null);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const onRoute = !stop || pathname === stop.route;
+  const layer = useRef<HTMLDivElement>(null);
+
+  // Take the user to the page first, so they see the real screen with their own data in it.
+  useEffect(() => { if (stop && pathname !== stop.route) navigate(stop.route); }, [stop, pathname, navigate]);
+
+  // Buddy stands beside whatever is being pointed at.
+  // Buddy stands on the far side of the bubble from the ring, so he presents the card rather
+  // than hiding behind it. His container is 240px wide and centres him, hence the half-width.
+  useEffect(() => {
+    if (!stop || box?.id !== stop.id || !onRoute) { setBuddyAt(null); return; }
+    const toRight = box.x + box.w + GAP + BUBBLE < window.innerWidth;
+    const card = toRight ? box.x + box.w + GAP : Math.max(GAP, box.x - GAP - BUBBLE);
+    const middle = toRight ? card + BUBBLE + 96 : card - 96;
+    const clamped = Math.min(Math.max(120, middle), window.innerWidth - 120);
+    setBuddyAt({ x: clamped - 120, y: Math.max(90, box.y + box.h / 2) });
+  }, [stop, box, onRoute]);
+
+  // Leaving: the tour is over the moment the user decides to explore on their own.
+  useEffect(() => {
+    if (!active) return;
+    markTourTaken();
+    let armed = false;
+    const arm = window.setTimeout(() => { armed = true; }, 350); // not the click that started it
+    const away = (e: Event) => { if (armed && !layer.current?.contains(e.target as Node)) endTour(); };
+    document.addEventListener('pointerdown', away, true);
+    return () => { clearTimeout(arm); document.removeEventListener('pointerdown', away, true); };
+  }, [active]);
 
   // Follow the target: it moves when the window is resized, when the page scrolls, and when the
   // thing itself changes size.
   useLayoutEffect(() => {
-    if (!stop) return;
+    if (!stop || !onRoute) return;
     let alive = true;
     const measure = () => {
       if (!alive) return;
       const el = targetOf(stop);
       if (!el) { endTour(); return; }
       const r = el.getBoundingClientRect();
-      setBox({ id: stop.id, x: r.x, y: r.y, w: r.width, h: r.height });
+      // Only publish a real move. Re-measuring on a timer would otherwise hand out a new object
+      // every tick, and restart Buddy's walk before he had finished it.
+      setBox((was) => {
+        const next = { id: stop.id, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+        return was && was.id === next.id && was.x === next.x && was.y === next.y && was.w === next.w && was.h === next.h ? was : next;
+      });
     };
     measure();
     const el = targetOf(stop);
@@ -45,7 +81,7 @@ export const Tour = () => {
       window.removeEventListener('scroll', measure, { capture: true });
       clearInterval(settle);
     };
-  }, [stop]);
+  }, [stop, onRoute]);
 
   useEffect(() => {
     if (!active) return;
@@ -55,7 +91,7 @@ export const Tour = () => {
   }, [active]);
 
   // A box left over from the previous stop is ignored, so nothing flashes in the old place.
-  if (!stop || box?.id !== stop.id) return null;
+  if (!stop || !onRoute || box?.id !== stop.id) return null;
 
   // The bubble sits to the right of the target, and flips to the left when it would not fit.
   const right = box.x + box.w + GAP + BUBBLE < window.innerWidth;
@@ -63,7 +99,7 @@ export const Tour = () => {
   const top = Math.min(Math.max(GAP, box.y - 8), Math.max(GAP, window.innerHeight - 260));
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[600]" aria-live="polite">
+    <div ref={layer} className="pointer-events-none fixed inset-0 z-[600]" aria-live="polite">
       <div
         data-tour-ring
         className="absolute rounded-xl ring-2 ring-accent ring-offset-2 ring-offset-base transition-all duration-300"

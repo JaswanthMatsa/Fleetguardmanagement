@@ -109,6 +109,45 @@ const WHO = { id: 'u1', name: 'Test Manager', email: 'manager@fleetguard.ai', ro
     await page.context().close();
   }
 
+  // ---- Task 4: he travels, he navigates, and he leaves when asked ----------------------------
+  {
+    const page = await open();
+    const corner = await page.locator('[data-buddy]').boundingBox();
+    await page.evaluate(() => window.__startTour());
+    await page.waitForTimeout(1400);
+    const moved = await page.locator('[data-buddy]').boundingBox();
+    check('Buddy travels to the stop', Math.abs(moved.y - corner.y) > 24 || Math.abs(moved.x - corner.x) > 24,
+      `corner ${Math.round(corner.x)},${Math.round(corner.y)} now ${Math.round(moved.x)},${Math.round(moved.y)}`);
+
+    await page.locator('[data-tour-next]').click();
+    await page.waitForTimeout(1600);
+    check('the tour navigates to the stop', page.url().replace(APP, '') === '/tracking', page.url());
+    check('the ring is on the new target', await page.locator('[data-tour-ring]').isVisible());
+    await shot(page, 'stop-2');
+
+    await page.locator('[data-tour-back]').click();
+    await page.waitForTimeout(1400);
+    check('Back goes to the stop before', /1\D+7/.test(await page.locator('[data-tour-progress]').innerText()));
+
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    check('Escape ends the tour', await page.evaluate(() => !window.__tourActive()));
+    check('Buddy returns to his corner', Math.abs((await page.locator('[data-buddy]').boundingBox()).y - corner.y) < 6);
+    await page.context().close();
+  }
+
+  {
+    // Deciding to explore alone ends it, without a confirmation.
+    const page = await open();
+    await page.evaluate(() => window.__startTour());
+    await page.waitForTimeout(1200);
+    await page.locator('a[href="/incidents"]').last().click();
+    await page.waitForTimeout(900);
+    check('clicking a nav link ends the tour', await page.evaluate(() => !window.__tourActive()));
+    check('no ring is left behind', await page.locator('[data-tour-ring]').count() === 0);
+    await page.context().close();
+  }
+
   await browser.close();
   console.log(`\n${failed ? `${failed} failed` : 'All passed'}`);
   process.exit(failed ? 1 : 0);

@@ -133,4 +133,5 @@ if (import.meta.env.DEV) {
   w.__startTour = startTour;
   w.__endTour = endTour;
   w.__tourActive = tourActive;
+  w.__tourState = () => state;
 }
