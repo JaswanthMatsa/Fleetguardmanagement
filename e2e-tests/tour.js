@@ -69,6 +69,46 @@ const WHO = { id: 'u1', name: 'Test Manager', email: 'manager@fleetguard.ai', ro
     await page.context().close();
   }
 
+  // ---- Task 3: the ring, the bubble and the controls ------------------------------------------
+  {
+    const page = await open();
+    await page.evaluate(() => window.__startTour());
+    await page.waitForTimeout(1200);
+    check('the ring marks the first target', await page.locator('[data-tour-ring]').isVisible());
+    check('the bubble says what it is', (await page.locator('[data-tour-bubble]').innerText()).length > 20);
+    check('progress is shown', /1\D+7/.test(await page.locator('[data-tour-progress]').innerText()), await page.locator('[data-tour-progress]').innerText().catch(() => ''));
+    check('the dashboard is not dimmed', await page.locator('[data-tour-scrim]').count() === 0);
+    await shot(page, 'stop-1');
+
+    // The ring follows its target when the window changes size.
+    const before = await page.locator('[data-tour-ring]').boundingBox();
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.waitForTimeout(700);
+    const after = await page.locator('[data-tour-ring]').boundingBox();
+    // Measured straight from the DOM: a dynamic import of the module would be a second instance
+    // of it (Vite gives the app's copy a ?t= query), with state of its own.
+    const target = await page.evaluate(() => {
+      for (const el of document.querySelectorAll('a[href="/"]')) {
+        const r = el.getBoundingClientRect();
+        const middle = r.x + r.width / 2;
+        if (r.width > 0 && r.height > 0 && middle >= 0 && middle <= window.innerWidth) return { x: r.x, y: r.y };
+      }
+      return { x: -1, y: -1 };
+    });
+    check('the ring follows a resize', Math.abs(after.x - target.x) < 16 && Math.abs(after.y - target.y) < 16,
+      `ring ${Math.round(after.x)},${Math.round(after.y)} target ${Math.round(target.x)},${Math.round(target.y)} (was ${Math.round(before.x)},${Math.round(before.y)})`);
+
+    // Nothing survives the teardown.
+    page.problems = [];
+    await page.evaluate(() => window.__endTour());
+    await page.waitForTimeout(300);
+    check('the ring goes when the tour ends', await page.locator('[data-tour-ring]').count() === 0);
+    await page.goto(`${APP}/incidents`);
+    await page.waitForTimeout(1200);
+    check('no errors after the tour is torn down', page.problems.length === 0, page.problems.join(' | '));
+    await page.context().close();
+  }
+
   await browser.close();
   console.log(`\n${failed ? `${failed} failed` : 'All passed'}`);
   process.exit(failed ? 1 : 0);

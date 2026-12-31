@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AlertTriangle, Gauge, House, FlaskConical, LogOut, Map, Menu, MessageCircleQuestion, Route, Settings, ShieldCheck, Stethoscope, Truck, Users } from 'lucide-react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { GuardBuddy } from '../components/GuardBuddy';
+import { Tour } from '../components/Tour';
 import { Skeleton } from '../components/ui';
 import { keepSignedIn } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
@@ -88,6 +89,7 @@ export const DashboardLayout = () => {
         </main>
       </div>
       {SEES_FLEET.includes(role) && <ErrorBoundary quiet><GuardBuddy /></ErrorBoundary>}
+      {SEES_FLEET.includes(role) && <ErrorBoundary quiet><Tour /></ErrorBoundary>}
     </div>
   );
 };
