@@ -12,7 +12,7 @@ import { Heard, MicButton, VoiceBar } from './VoiceBar';
 import { getLang, t, useLang } from '../lib/i18n';
 import { useSpeech } from '../lib/speech';
 import { useSky } from '../lib/weather';
-import { useTour } from '../lib/tour';
+import { startTour, tourTaken, useTour } from '../lib/tour';
 
 type Buddy = ReturnType<typeof createBuddy>;
 const FLAT: Record<Mood, string> = { calm: '#8fae7f', watch: '#e0a63f', think: '#e0a63f', alert: '#cf6643', away: '#c9bda9' };
@@ -84,6 +84,7 @@ export const GuardBuddy = () => {
   }, [show]);
 
   const [tip, questions] = TIPS[pathname] ?? ['Ask me by voice or text, in Hindi or English.', FLEET_QUESTIONS];
+  const offerTour = !tourTaken();
   const names = (list: typeof bad) => list.map((t) => t.plateNumber).join(', ');
   const status = listening ? t('Listening') : mood === 'think' ? t('Looking it up') : mood === 'away' ? t('Reconnecting') : bad.length ? t('{name} needs you now', { name: names(bad) }) : warn.length ? t('Keeping an eye on {name}', { name: names(warn) }) : t(driving ? 'Everyone on the road is steady' : 'Nobody is driving right now');
   const submit = (e: FormEvent) => { e.preventDefault(); void ask(q); setQ(''); };
@@ -101,7 +102,7 @@ export const GuardBuddy = () => {
             {turns.length === 0 && (
               <div className="space-y-4 px-1">
                 <p className="text-ink-2">{t(tip)}</p>
-                <div className="space-y-2">{questions.map((x) => <button key={x} type="button" onClick={() => void ask(earLang() === 'hi' && getLang() === 'hi' ? t(x) : x)} className="lift block w-full rounded-2xl bg-surface px-4 py-3 text-left font-medium shadow-card">{t(x)}</button>)}</div>
+                <div className="space-y-2">{offerTour && <button type="button" onClick={() => { startTour(); openAssistant(false); }} className="lift block w-full rounded-2xl bg-sand px-4 py-3 text-left font-medium shadow-card">{t('Show me around')}</button>}{questions.map((x) => <button key={x} type="button" onClick={() => void ask(earLang() === 'hi' && getLang() === 'hi' ? t(x) : x)} className="lift block w-full rounded-2xl bg-surface px-4 py-3 text-left font-medium shadow-card">{t(x)}</button>)}</div>
               </div>
             )}
             {turns.slice(-4).map((t) => <Answer key={t.id} turn={t} compact onCite={(turn, n) => { const all = log.current?.querySelectorAll<HTMLElement>('[data-turn]'); const d = all?.[turns.slice(-4).indexOf(turn)]?.querySelector('details'); if (!d) return; d.open = true; d.querySelectorAll('article')[n - 1]?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); }} />)}

@@ -3,6 +3,7 @@ import api, { errorText } from '../services/api';
 import { getLang } from './i18n';
 import { hush, speak, type SpeechLang } from './speech';
 import { SKY_NAME, skyNow, weatherNow } from './weather';
+import { startTour, tourActive } from './tour';
 
 export interface Citation { n: number; chunk_id: string; doc_id: string; title: string; section: string; type: string; provenance: string; snippet: string; similarity: number; bm25: number; used: boolean }
 export interface Reply {
@@ -42,6 +43,17 @@ let next = 1;
  * observed and which belong to the simulation, because the two must never be read as the same
  * thing. Anything that is not a weather question goes to the usual assistant untouched.
  */
+const TOUR_WORDS = /\b(tour|show me around|walk me through|guide me|how do i use (this|the app)|what can you do)\b|दौरा|घुमा|सैर/i;
+const tourReply = (q: string): Reply | null => {
+  if (!TOUR_WORDS.test(q)) return null;
+  startTour();
+  if (tourActive()) {
+    openAssistant(false); // he needs the screen to show you around
+    return template('Come with me. I will walk you through the app, one place at a time.', 'A short tour of what each part is for.', []);
+  }
+  return template('I cannot show you around from here. Open the app on a wider screen and ask me again.', 'The menu is hidden at this size, so there is nothing for me to point at.', []);
+};
+
 const WEATHER_WORDS = /\b(weather|rain|raining|snow|fog|foggy|storm|wind|windy|sunny|temperature|hot|cold|forecast|sky|outside)\b/i;
 const weatherReply = (q: string): Reply | null => {
   const w = weatherNow();
@@ -94,7 +106,7 @@ export const ask = async (question: string, vehicle = state.vehicle) => {
   const id = next++;
   set({ thinking: true, turns: [...state.turns, { id, question: q, vehicle }].slice(-30) });
   const finish = (patch: Partial<Turn>) => set({ thinking: false, turns: state.turns.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
-  const local = weatherReply(q);
+  const local = tourReply(q) ?? weatherReply(q);
   if (local) { finish({ reply: local }); sayReply(local); return; }
   try {
     const { data } = await api.post<Reply>('/ai/copilot', { question: q, ...(state.voice !== 'auto' ? { lang: state.voice } : {}), ...(vehicle ? { vehicleId: vehicle } : {}) }, { timeout: 80_000 });

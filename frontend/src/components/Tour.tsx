@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { backStop, endTour, markTourTaken, nextStop, setBuddyAt, STOPS, targetOf, useTour } from '../lib/tour';
 import { calm } from '../lib/motion';
+import { useFleetMood } from '../lib/mood';
 import { t } from '../lib/i18n';
 import { Button } from './ui';
 
@@ -16,6 +17,7 @@ const BUBBLE = 320;    // the bubble's width, so it can be flipped before it is 
  */
 export const Tour = () => {
   const { active, index } = useTour();
+  const { mood } = useFleetMood();
   const stop = active ? STOPS[index] : null;
   const [box, setBox] = useState<Box | null>(null);
   const { pathname } = useLocation();
@@ -37,6 +39,15 @@ export const Tour = () => {
     const clamped = Math.min(Math.max(120, middle), window.innerWidth - 120);
     setBuddyAt({ x: clamped - 120, y: Math.max(90, box.y + box.h / 2) });
   }, [stop, box, onRoute]);
+
+  // A real warning outranks everything. Buddy drops the tour and goes back to his job.
+  useEffect(() => { if (active && mood === 'alert') endTour(); }, [active, mood]);
+  useEffect(() => {
+    if (!active || !import.meta.env.DEV) return;
+    const fake = () => endTour();
+    window.addEventListener('fleetguard:test-alert', fake);
+    return () => window.removeEventListener('fleetguard:test-alert', fake);
+  }, [active]);
 
   // Leaving: the tour is over the moment the user decides to explore on their own.
   useEffect(() => {

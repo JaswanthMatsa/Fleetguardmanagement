@@ -148,6 +148,38 @@ const WHO = { id: 'u1', name: 'Test Manager', email: 'manager@fleetguard.ai', ro
     await page.context().close();
   }
 
+  // ---- Task 5: asking for it, offering it, and dropping it for a real alert -------------------
+  {
+    const page = await open();
+    let calls = 0;
+    page.on('request', (r) => { if (r.url().includes('/ai/copilot')) calls++; });
+    await page.evaluate(() => localStorage.removeItem('fleetguard.tour.taken'));
+    await page.getByRole('button', { name: /Guard Buddy/i }).first().click();
+    await page.waitForTimeout(600);
+    check('a "Show me around" chip is offered', await page.getByRole('button', { name: /Show me around/i }).count() > 0);
+
+    await page.getByPlaceholder(/Ask in/i).fill('give me a tour');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1800);
+    check('asking for a tour starts it', await page.evaluate(() => window.__tourActive()));
+    check('no model call was made', calls === 0, String(calls));
+    check('the drawer gets out of the way', await page.locator('[data-tour-bubble]').isVisible());
+    await page.context().close();
+  }
+
+  {
+    // A real warning outranks the tour.
+    const page = await open();
+    await page.evaluate(() => window.__startTour());
+    await page.waitForTimeout(1000);
+    check('the tour is running', await page.evaluate(() => window.__tourActive()));
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('fleetguard:test-alert')));
+    await page.waitForTimeout(600);
+    check('a critical alert ends the tour', await page.evaluate(() => !window.__tourActive()));
+    check('nothing of the tour is left on screen', await page.locator('[data-tour-ring], [data-tour-bubble]').count() === 0);
+    await page.context().close();
+  }
+
   await browser.close();
   console.log(`\n${failed ? `${failed} failed` : 'All passed'}`);
   process.exit(failed ? 1 : 0);
