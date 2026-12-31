@@ -5,7 +5,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { Login } from './pages/Login';
 import { Welcome } from './pages/Welcome';
 import { Signup } from './pages/Signup';
-import { SEES_FLEET, SEES_ROAD, STAFF } from './lib/roles';
+import { SEES_FLEET, SEES_ROAD } from './lib/roles';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const LiveTracking = lazy(() => import('./pages/LiveTracking'));
@@ -39,7 +39,7 @@ const App = () => (
         <Route path="/drivers" element={<ProtectedRoute roles={SEES_FLEET}><Drivers /></ProtectedRoute>} />
         <Route path="/trips" element={<ProtectedRoute roles={[...SEES_ROAD, 'DRIVER']}><TripHistory /></ProtectedRoute>} />
         <Route path="/incidents" element={<ProtectedRoute roles={SEES_ROAD}><Incidents /></ProtectedRoute>} />
-        <Route path="/settings" element={<ProtectedRoute roles={STAFF}><Settings /></ProtectedRoute>} />
+        <Route path="/settings" element={<ProtectedRoute roles={SEES_FLEET}><Settings /></ProtectedRoute>} />
         <Route path="/cab" element={<ProtectedRoute roles={['DRIVER']}><Cab /></ProtectedRoute>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

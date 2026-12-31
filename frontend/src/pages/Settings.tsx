@@ -9,6 +9,7 @@ import { WeatherCard } from '../components/WeatherCard';
 import { useAlarm } from '../lib/alarm';
 import { t } from '../lib/i18n';
 import { Badge, Button, Card, More, Page, Slider, useToast } from '../components/ui';
+import { STAFF } from '../lib/roles';
 
 const LEVELS: Record<string, [string, string]> = { quiet: ['Quiet', 'Fewest interruptions. Catches the fewest tired drivers.'], balanced: ['Balanced', 'A good start for most fleets.'], early: ['Early', 'Warns soonest, and interrupts alert drivers more often.'] };
 
@@ -16,7 +17,11 @@ interface Notify { channels: string[]; recent: { at: string; channel: string; ok
 const CHANNELS = [['webhook', 'Webhook'], ['sms', 'SMS'], ['email', 'Email']];
 
 const Settings = () => {
-  const admin = useAuth().user?.role === 'ADMIN';
+  const role = useAuth().user?.role;
+  const admin = role === 'ADMIN';
+  // Everyone may set language and weather: they are personal, and kept in this browser.
+  // Everything else configures the fleet, so it stays with the staff who are allowed to change it.
+  const staff = STAFF.includes(role ?? '');
   const { connected } = useLive();
   const [ear, setEar] = useState(0.22);
   const [closure, setClosure] = useState(1.5);
@@ -29,6 +34,7 @@ const Settings = () => {
 
   const loadAlerts = () => api.get('/notifications/status').then((r) => setAlerts(r.data)).catch(() => {});
   useEffect(() => {
+    if (!staff) return; // these endpoints are staff-only; asking would just earn a 403
     loadAlerts();
     api.get('/health').then((r) => setDatabase(r.data.database)).catch(() => {});
     api.get('/adas/status').then(({ data }) => {
@@ -36,7 +42,7 @@ const Settings = () => {
       if (data.metrics?.earThreshold) setEar(data.metrics.earThreshold);
       if (data.metrics?.closureWarningSec) setClosure(data.metrics.closureWarningSec);
     }).catch(() => setCamera(false));
-  }, []);
+  }, [staff]);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -62,7 +68,7 @@ const Settings = () => {
   return (
     <Page title="Settings">
       <div className="grid items-start gap-4 lg:grid-cols-3">
-        <Card title="Fatigue warnings" className="lg:col-span-2">
+        {staff && <Card title="Fatigue warnings" className="lg:col-span-2">
           <p className="text-ink-2">{t('How often may FleetGuard disturb a driver who is wide awake?')}</p>
           <div role="radiogroup" aria-label={t('Fatigue warnings')} className="mt-4 grid gap-3 sm:grid-cols-3">
             {alarm?.options.map((o) => (
@@ -74,25 +80,25 @@ const Settings = () => {
             ))}
           </div>
           <p className="mt-4 text-sm text-muted">{t('The limits come from a study of 58 people. Check them with your own drivers before relying on them.')}</p>
-        </Card>
+        </Card>}
         <Card title="Language"><LanguageSwitch /></Card>
         <WeatherCard />
-        <Card title="Closed eyes">
+        {staff && <Card title="Closed eyes">
           <form onSubmit={save} className="space-y-5">
             <Slider label="Eyes count as closed below" min={0.1} max={0.35} step={0.01} value={ear} display={ear.toFixed(2)} disabled={!admin} onChange={setEar} />
             <Slider label="Warn after" min={0.4} max={5} step={0.1} value={closure} display={`${closure.toFixed(1)} s`} disabled={!admin} onChange={setClosure} />
             {admin && <Button type="submit" kind="primary" busy={busy === 'save'} disabled={!camera} className="w-full">{camera === false ? 'Camera offline' : 'Save'}</Button>}
           </form>
-        </Card>
-        <Card title="Critical alerts" aside={admin && <Button busy={busy === 'test'} disabled={!alerts?.channels.length} onClick={test}>Send test</Button>}>
+        </Card>}
+        {staff && <Card title="Critical alerts" aside={admin && <Button busy={busy === 'test'} disabled={!alerts?.channels.length} onClick={test}>Send test</Button>}>
           <div className="divide-y divide-line">
             {CHANNELS.map(([id, name]) => { const on = alerts?.channels.includes(id); return row(name, on, on ? 'On' : 'Not set up'); })}
             {alerts?.recent.slice(0, 3).map((r) => (
               <p key={r.at + r.channel} className="flex justify-between py-2.5 text-xs text-muted"><span>{r.channel} {t(r.ok ? 'sent' : 'failed')}</span><time>{when(r.at)}</time></p>
             ))}
           </div>
-        </Card>
-        <Card title="System">
+        </Card>}
+        {staff && <Card title="System">
           <div className="divide-y divide-line">
             {row('Live data', connected, connected ? 'Connected' : 'Offline')}
             {row('Camera', !!camera, camera ? 'Online' : 'Offline')}
@@ -104,7 +110,7 @@ const Settings = () => {
               {row('Device token', alerts?.deviceToken, alerts?.deviceToken ? 'Set' : 'Not set')}
             </div>
           </More></div>
-        </Card>
+        </Card>}
         {admin && <Team notify={notify} />}
       </div>
       {toast}
