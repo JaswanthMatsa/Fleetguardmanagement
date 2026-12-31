@@ -5,6 +5,7 @@ import { useLive } from '../lib/live';
 import { when } from '../lib/format';
 import { Team } from '../components/Team';
 import { LanguageSwitch } from '../components/LanguageSwitch';
+import { WeatherCard } from '../components/WeatherCard';
 import { useAlarm } from '../lib/alarm';
 import { t } from '../lib/i18n';
 import { Badge, Button, Card, More, Page, Slider, useToast } from '../components/ui';
@@ -75,6 +76,7 @@ const Settings = () => {
           <p className="mt-4 text-sm text-muted">{t('The limits come from a study of 58 people. Check them with your own drivers before relying on them.')}</p>
         </Card>
         <Card title="Language"><LanguageSwitch /></Card>
+        <WeatherCard />
         <Card title="Closed eyes">
           <form onSubmit={save} className="space-y-5">
             <Slider label="Eyes count as closed below" min={0.1} max={0.35} step={0.01} value={ear} display={ear.toFixed(2)} disabled={!admin} onChange={setEar} />

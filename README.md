@@ -15,6 +15,7 @@ Fleet safety for Indian trucking: it watches for a driver falling asleep and for
 - **Checks the trucks.** Brake-failure risk learned from real Scania maintenance records, with the reasons shown.
 - **Answers questions.** An assistant that retrieves from the fleet's own documents and refuses when it has no source.
 - **Speaks six languages**, with voice, and works on a phone.
+- **Has weather, if you want it.** An optional environment that draws the sky over the dashboard and gives Guard Buddy something to do about it. Off by default.
 
 ## What the models do
 
@@ -49,6 +50,20 @@ More in [ARCHITECTURE.md](ARCHITECTURE.md).
 |---|---|
 | ![Live tracking](docs/images/live.png) **Live tracking** | ![Vehicle check](docs/images/vehicle-check.png) **Vehicle check** |
 | ![Simulator](docs/images/simulator.png) **What-if simulator** | ![Assistant](docs/images/copilot.png) **Assistant** |
+
+## Weather mode
+
+Off by default; switched on under **Settings → Weather** as live weather for the fleet's city or a condition you pick. Twelve of them — sunny, cloudy, rain, thunderstorm, snow, fog, wind, sunrise, sunset, night, after rain and extreme heat — each with its own light, particles and strength. The dashboard behind it does not change.
+
+Guard Buddy reacts. In rain he looks up, unfurls a leaf and holds it overhead like an umbrella; water gathers along the rim, runs off, and he shakes it out now and then. He wears sunglasses in the sun, a cap and scarf in snow, carries a lantern in fog and a star at night, and leans into the wind. A real warning comes first — his hands empty the moment one arrives.
+
+| | | |
+|---|---|---|
+| ![Sun](docs/images/buddy-sunny.png) **Sunny** | ![Snow](docs/images/buddy-snow.png) **Snow** | ![Night](docs/images/buddy-night.png) **Night** |
+
+![Rain over the dashboard](docs/images/weather-rain.png)
+
+Live readings come from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), cached for twenty minutes, with the last reading — or a condition you pick — used if the service cannot be reached. Weather is drawn on top: it never touches the simulation, the sensors or the model. With weather off nothing is fetched, nothing is drawn and no timer runs.
 
 ## Built with
 

@@ -11,6 +11,7 @@ import { BuddyFace } from './BuddyFace';
 import { Heard, MicButton, VoiceBar } from './VoiceBar';
 import { getLang, t, useLang } from '../lib/i18n';
 import { useSpeech } from '../lib/speech';
+import { useSky } from '../lib/weather';
 
 type Buddy = ReturnType<typeof createBuddy>;
 const FLAT: Record<Mood, string> = { calm: '#8fae7f', watch: '#e0a63f', think: '#e0a63f', alert: '#cf6643', away: '#c9bda9' };
@@ -32,6 +33,7 @@ export const GuardBuddy = () => {
   const { mood, bad, warn, driving } = useFleetMood();
   const { pathname } = useLocation();
   const { speaking, listening } = useSpeech();
+  const sky = useSky();
   useLang();
   const navigate = useNavigate();
   const box = useRef<HTMLDivElement>(null), buddy = useRef<Buddy | null>(null), drawer = useRef<HTMLDivElement>(null), log = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
@@ -52,6 +54,10 @@ export const GuardBuddy = () => {
   }, []);
   useEffect(() => { buddy.current?.setMood(mood); }, [mood, solid]);
   useEffect(() => { buddy.current?.talk(speaking); }, [speaking, solid]);
+  useEffect(() => { buddy.current?.setWeather(sky); }, [sky, solid]);
+  useEffect(() => { if (pathname === '/') buddy.current?.act('wave'); }, [pathname, solid]);
+  useEffect(() => { if (thinking) buddy.current?.act('notebook', 1.6); }, [thinking, solid]);
+  useEffect(() => { if (driving) buddy.current?.act('steer', 2.4); }, [driving, solid]);
 
   const show = open && !full;
   useGSAP(() => { if (show && !calm()) gsap.from(drawer.current, { y: 24, scale: 0.94, autoAlpha: 0, transformOrigin: window.innerWidth >= 1024 ? '0% 100%' : '100% 100%', duration: 0.42, clearProps: 'all' }); }, [show]);
@@ -96,7 +102,7 @@ export const GuardBuddy = () => {
         </section>
       )}
       <button ref={button} type="button" aria-expanded={full ? undefined : show} aria-label={`Guard Buddy. ${status}`} title={status}
-        onClick={() => { buddy.current?.greet(); if (full) document.getElementById('ask')?.focus(); else openAssistant(!open); }}
+        onClick={() => { buddy.current?.act('poke', 1.4); buddy.current?.greet(); if (full) document.getElementById('ask')?.focus(); else openAssistant(!open); }}
         className="pointer-events-auto relative h-22 w-19 rounded-3xl lg:h-40 lg:w-36 [@media(max-height:820px)]:lg:h-28 [@media(max-height:820px)]:lg:w-26">
         {!solid && <BuddyFace color={FLAT[mood]} className="absolute inset-2 h-[calc(100%-1rem)] w-[calc(100%-1rem)]" />}
         <div ref={box} className="absolute inset-0" />

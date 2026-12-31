@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import api, { errorText } from '../services/api';
 import { getLang } from './i18n';
 import { hush, speak, type SpeechLang } from './speech';
+import { SKY_NAME, skyNow, weatherNow } from './weather';
 
 export interface Citation { n: number; chunk_id: string; doc_id: string; title: string; section: string; type: string; provenance: string; snippet: string; similarity: number; bm25: number; used: boolean }
 export interface Reply {
@@ -34,6 +35,58 @@ export const aboutVehicle = (vehicle: string) => set({ vehicle });
 export const clearChat = () => { if (!state.thinking) set({ turns: [] }); };
 
 let next = 1;
+/**
+ * Weather questions are answered here, from the reading we already hold.
+ *
+ * No model is called, so this costs nothing and works offline. It says plainly which numbers are
+ * observed and which belong to the simulation, because the two must never be read as the same
+ * thing. Anything that is not a weather question goes to the usual assistant untouched.
+ */
+const WEATHER_WORDS = /\b(weather|rain|raining|snow|fog|foggy|storm|wind|windy|sunny|temperature|hot|cold|forecast|sky|outside)\b/i;
+const weatherReply = (q: string): Reply | null => {
+  const w = weatherNow();
+  if (!WEATHER_WORDS.test(q)) return null;
+  const now = skyNow(w);
+  if (!now) {
+    return template('Weather mode is off, so I am not watching the sky. You can turn it on in Settings.', 'The simulated fleet is running on its own conditions.', []);
+  }
+  const r = w.reading;
+  const name = SKY_NAME[now.sky].toLowerCase();
+  const real = w.mode === 'live' && r;
+  const where = real ? `observed at ${r.place}` : 'chosen for this demonstration';
+  const bits: string[] = [];
+  if (real && r.temperature !== null) bits.push(`${Math.round(r.temperature)}\u00b0C`);
+  if (real && r.wind !== null) bits.push(`wind ${Math.round(r.wind)} km/h`);
+  if (real && r.visibility !== null) bits.push(`visibility ${Math.round(r.visibility / 1000)} km`);
+  const head = `It is ${name} (${where})${bits.length ? `, ${bits.join(', ')}` : ''}.`;
+  const effect: Record<string, string> = {
+    rain: 'I have set the simulated route to wet conditions. The forecast still depends on the camera, so watch for it going quiet if the lens is blocked.',
+    storm: 'The simulated route is wet and gusty. Critical warnings always come through, whatever the weather is doing.',
+    fog: 'Visibility is low. Camera predictions become less reliable in fog, and Guard Buddy will say nothing rather than guess.',
+    snow: 'The simulated road has less grip. Allow longer stopping distances in the scenario.',
+    wind: 'Strong wind is affecting the simulated steering trace.',
+    heat: 'Heat is raising the simulated cabin load.',
+    night: 'Night conditions are in effect on the simulated route.',
+    sunny: 'Clear skies. The virtual fleet is ready.',
+    cloudy: 'Overcast and steady. Nothing in the simulated route needs attention.',
+    sunrise: 'Early light. The simulated fleet is starting its day.',
+    sunset: 'Evening light on the simulated route.',
+    'after-rain': 'The rain has passed and the simulated road is drying.'
+  };
+  return template(head, effect[now.sky] ?? '', [
+    'These are the conditions the simulation is using, not a measurement of any real vehicle.'
+  ]);
+};
+const template = (summary: string, cause: string, actions: string[]): Reply => ({
+  lang: earLang(),
+  answer: { summary, root_cause: cause, actions, risk_alert: '' },
+  generator: { mode: 'template' },
+  citations: [],
+  retrieval: { method: 'none', backend: 'local', top_k: 0, searched: 0, coverage: 0, latency_ms: 0 },
+  cached: false,
+  vehicle: null
+});
+
 export const ask = async (question: string, vehicle = state.vehicle) => {
   const q = question.trim();
   if (q.length < 3 || state.thinking) return;
@@ -41,6 +94,8 @@ export const ask = async (question: string, vehicle = state.vehicle) => {
   const id = next++;
   set({ thinking: true, turns: [...state.turns, { id, question: q, vehicle }].slice(-30) });
   const finish = (patch: Partial<Turn>) => set({ thinking: false, turns: state.turns.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+  const local = weatherReply(q);
+  if (local) { finish({ reply: local }); sayReply(local); return; }
   try {
     const { data } = await api.post<Reply>('/ai/copilot', { question: q, ...(state.voice !== 'auto' ? { lang: state.voice } : {}), ...(vehicle ? { vehicleId: vehicle } : {}) }, { timeout: 80_000 });
     finish({ reply: data });

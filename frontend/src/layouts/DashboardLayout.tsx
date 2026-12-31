@@ -15,6 +15,7 @@ import { SEES_FLEET, SEES_ROAD, STAFF } from '../lib/roles';
 import { GuestBar } from '../components/GuestBar';
 import { t, useLang } from '../lib/i18n';
 import { LanguageSwitch } from '../components/LanguageSwitch';
+import { Atmosphere } from '../components/Atmosphere';
 
 const NAV = [
   { group: '', items: [{ to: '/', icon: House, text: 'Home', roles: SEES_ROAD }, { to: '/cab', icon: Gauge, text: 'Drive', roles: ['DRIVER'] }] },
@@ -42,6 +43,7 @@ export const DashboardLayout = () => {
 
   return (
     <div className="flex h-dvh overflow-hidden">
+      <Atmosphere />
       {open && <div className="fixed inset-0 z-[600] bg-ink/40 lg:hidden" onClick={() => setOpenAt(null)} />}
       <aside className={`fixed inset-y-0 left-0 z-[700] flex w-60 flex-col bg-base transition-[translate,visibility] lg:visible lg:static lg:z-auto lg:translate-x-0 lg:border-r lg:border-line ${open ? 'shadow-lift' : 'invisible -translate-x-full'}`}>
         <div className="display flex h-20 shrink-0 items-center gap-2.5 px-6 text-2xl font-semibold"><ShieldCheck className="size-6 text-c1" /> FleetGuard</div>
