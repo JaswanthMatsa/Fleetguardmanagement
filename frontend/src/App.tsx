@@ -15,6 +15,7 @@ const Copilot = lazy(() => import('./pages/Copilot'));
 const ScenarioSimulator = lazy(() => import('./pages/ScenarioSimulator'));
 const Vehicles = lazy(() => import('./pages/Vehicles'));
 const TripHistory = lazy(() => import('./pages/TripHistory'));
+const TripPlanner = lazy(() => import('./pages/TripPlanner'));
 const Drivers = lazy(() => import('./pages/Drivers'));
 const Incidents = lazy(() => import('./pages/Incidents'));
 const Settings = lazy(() => import('./pages/Settings'));
@@ -38,6 +39,7 @@ const App = () => (
         <Route path="/vehicles" element={<ProtectedRoute roles={SEES_FLEET}><Vehicles /></ProtectedRoute>} />
         <Route path="/drivers" element={<ProtectedRoute roles={SEES_FLEET}><Drivers /></ProtectedRoute>} />
         <Route path="/trips" element={<ProtectedRoute roles={[...SEES_ROAD, 'DRIVER']}><TripHistory /></ProtectedRoute>} />
+        <Route path="/trips/plan" element={<ProtectedRoute roles={[...SEES_ROAD, 'DRIVER']}><TripPlanner /></ProtectedRoute>} />
         <Route path="/incidents" element={<ProtectedRoute roles={SEES_ROAD}><Incidents /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute roles={SEES_FLEET}><Settings /></ProtectedRoute>} />
         <Route path="/cab" element={<ProtectedRoute roles={['DRIVER']}><Cab /></ProtectedRoute>} />

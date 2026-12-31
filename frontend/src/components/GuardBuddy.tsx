@@ -24,6 +24,7 @@ const TIPS: Record<string, [string, string[]]> = {
   '/tracking': ['Press Demo to watch one minute of a driver getting tired, warned and recovering.', ['What should I do first after a fatigue alert?', 'Why did the siren wait while the driver was turning?']],
   '/check': ['A low risk never replaces a scheduled inspection.', ['How do I find an air leak?', 'The engine is running hot. What now?']],
   '/incidents': ['Mark an incident as seen, so that others know somebody has it.', ['How many open incidents are there?', 'What should I write when I close an incident?']],
+  '/trips/plan': ['Tell me what you need on the way and I will look near your breaks.', ['Find a dhaba nearby', 'Add a petrol pump', 'Find a hotel nearby', 'Recalculate my trip']],
   '/vehicles': ['Vehicle check shows which truck to look at more closely.', ['What is checked before every trip?', 'Which vehicle needs attention first?']],
   '/drivers': ['A fit check advises. It never blocks a trip.', ['Is any driver tired?', 'Will coffee keep a driver awake?']]
 };

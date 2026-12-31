@@ -5,7 +5,7 @@ const LANGS = (process.env.LANGS || 'hi,pa,bn,mr,ta,te').split(',');
 const SCRIPT = { hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, pa: /[\u0A00-\u0A7F]/, bn: /[\u0980-\u09FF]/, ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/ };
 /** Names, places, plates and units stay as they are. */
 const KEEP = /^(FleetGuard|MQTT|SMS|Email|SQLite|PostgreSQL|Dr\. .*|PDF|CSV|Webhook)$/;
-const PAGES = ['/', '/tracking', '/incidents', '/trips', '/check', '/vehicles', '/drivers', '/copilot', '/settings', '/simulator'];
+const PAGES = ['/', '/tracking', '/incidents', '/trips', '/trips/plan', '/check', '/vehicles', '/drivers', '/copilot', '/settings', '/simulator'];
 (async () => {
   const browser = await chromium.launch();
   let failed = 0; const all = new Set();

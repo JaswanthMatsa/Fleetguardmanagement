@@ -49,6 +49,13 @@ export const ENV = {
   OSRM_BASE_URL: process.env.OSRM_BASE_URL || 'https://router.project-osrm.org',
   /** Finds rest areas and fuel stations. Set to an empty value to use towns only. */
   OVERPASS_URL: process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter',
+  /** Trip planner. A free openrouteservice key takes the load off the public OSRM server; the key never reaches the browser. */
+  ORS_API_KEY: process.env.ORS_API_KEY || '',
+  ORS_URL: process.env.ORS_URL || 'https://api.heigit.org/openrouteservice',
+  PHOTON_URL: process.env.PHOTON_URL || 'https://photon.komoot.io',
+  WEATHER_URL: process.env.WEATHER_URL || 'https://api.open-meteo.com',
+  OSRM_DAILY_LIMIT: int(process.env.OSRM_DAILY_LIMIT, 800, 0),
+  OVERPASS_DAILY_LIMIT: int(process.env.OVERPASS_DAILY_LIMIT, 90, 0),
   TELEMETRY_INTERVAL_MS: 100, // 10Hz
   /** Send every Nth simulated reading to browsers. Safety checks keep their own pace. */
   BROADCAST_EVERY: int(process.env.BROADCAST_EVERY, 1, 1),

@@ -36,6 +36,10 @@ export const aboutVehicle = (vehicle: string) => set({ vehicle });
 export const clearChat = () => { if (!state.thinking) set({ turns: [] }); };
 
 let next = 1;
+/** A page can answer what it alone knows, such as the trip on screen. It gives null for everything else. */
+type Helper = (q: string, say: typeof template) => Reply | null;
+let helper: Helper | null = null;
+export const setHelper = (h: Helper | null) => { helper = h; };
 /**
  * Weather questions are answered here, from the reading we already hold.
  *
@@ -106,7 +110,7 @@ export const ask = async (question: string, vehicle = state.vehicle) => {
   const id = next++;
   set({ thinking: true, turns: [...state.turns, { id, question: q, vehicle }].slice(-30) });
   const finish = (patch: Partial<Turn>) => set({ thinking: false, turns: state.turns.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
-  const local = tourReply(q) ?? weatherReply(q);
+  const local = tourReply(q) ?? helper?.(q, template) ?? weatherReply(q);
   if (local) { finish({ reply: local }); sayReply(local); return; }
   try {
     const { data } = await api.post<Reply>('/ai/copilot', { question: q, ...(state.voice !== 'auto' ? { lang: state.voice } : {}), ...(vehicle ? { vehicleId: vehicle } : {}) }, { timeout: 80_000 });

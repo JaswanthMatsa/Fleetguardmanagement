@@ -9,7 +9,8 @@
     "test:codriver": "node codriver.js",
     "test:ops": "node ops.js",
     "test:languages": "node languages.js",
-    "test:voice": "node voice.js"
+    "test:voice": "node voice.js",
+    "test:journey": "node journey.js"
   },
   "keywords": [],
   "author": "",

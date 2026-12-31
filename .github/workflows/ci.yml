@@ -58,7 +58,7 @@ jobs:
       - run: npx prisma generate && npx tsc --noEmit
       - name: Tests, each on a fresh database
         run: |
-          for t in test:stage1 test:stage2 test:warning test:blinks test:codriver test:band test:geofence test:stops test:access test:ai test:all; do
+          for t in test:stage1 test:stage2 test:warning test:blinks test:codriver test:band test:geofence test:stops test:journey test:access test:ai test:all; do
             echo "::group::$t"
             rm -f prisma/ci.db
             npx prisma db push --skip-generate > /dev/null

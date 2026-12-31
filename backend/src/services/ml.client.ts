@@ -85,5 +85,6 @@ export class MlClient {
   }
 
   public static get = async (path: string) => (await http.get(path, { timeout: 5000 })).data;
+  public static journey = async (body: object) => (await http.post('/journey', body, { timeout: 4000 })).data;
   public static ask = async (body: object) => (await http.post('/copilot', body, { timeout: 70_000 })).data;
 }

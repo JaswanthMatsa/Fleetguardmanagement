@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, FileText } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, FileText, Navigation } from 'lucide-react';
 import api, { download, errorText } from '../services/api';
 import { label, place, plural, short, TONES, when } from '../lib/format';
+import { t } from '../lib/i18n';
 import { Badge, Button, Card, Empty, Page, SearchBox, useMore, useToast } from '../components/ui';
 
 interface Trip {
@@ -22,7 +24,7 @@ const TripHistory = () => {
   const [toast, notify] = useToast();
 
   return (
-    <Page title="Trips" actions={<SearchBox value={q} onChange={setQ} />}>
+    <Page title="Trips" actions={<><SearchBox value={q} onChange={setQ} /><Link to="/trips/plan" className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-accent px-3.5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent/85"><Navigation className="size-4" />{t('Plan My Trip')}</Link></>}>
       <Card className="!p-0">
         {shown.length === 0 ? <Empty>{error || (trips ? 'No trips' : 'Loading')}</Empty> : (
           <ul className="divide-y divide-line">

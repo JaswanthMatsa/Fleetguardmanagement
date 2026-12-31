@@ -27,6 +27,7 @@
     "test:codriver": "ts-node src/test/codriver.test.ts",
     "test:blinks": "ts-node src/test/blinks.test.ts",
     "test:stops": "ts-node src/test/stops.test.ts",
+    "test:journey": "ts-node src/test/journey.test.ts",
     "test:ai": "ts-node src/test/ai.test.ts"
   },
   "dependencies": {

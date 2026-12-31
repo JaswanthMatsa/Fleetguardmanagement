@@ -13,6 +13,7 @@ import authRoutes from './routes/auth.routes';
 import vehicleRoutes from './routes/vehicle.routes';
 import driverRoutes from './routes/driver.routes';
 import tripRoutes from './routes/trip.routes';
+import journeyRoutes from './routes/journey.routes';
 import safetyRoutes from './routes/safety.routes';
 import adasRoutes from './routes/adas.routes';
 import riskRoutes from './routes/risk.routes';
@@ -80,6 +81,7 @@ export const createApp = () => {
   app.use('/api/users', authenticateJwt, userRoutes);
   app.use('/api/drivers', authenticateJwt, driverRoutes);
   app.use('/api/trips', authenticateJwt, tripRoutes);
+  app.use('/api/journey', authenticateJwt, journeyRoutes);
 
   // Staff
   app.use('/api/adas', authenticateJwt, staffOnly, adasRoutes);
